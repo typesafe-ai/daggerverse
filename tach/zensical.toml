@@ -9,10 +9,14 @@ edit_uri = "edit/main/tach/docs/"
 copyright = "Copyright &copy; 2026 Typesafe AI"
 
 nav = [
-  { "Overview" = "index.md" },
+  { "Check module boundaries" = "index.md" },
+  { "Reference" = "reference.md" },
 ]
 
 [project.theme]
+# tach's own logo and favicon, from gauge-sh/tach (MIT).
+logo = "assets/logo.png"
+favicon = "assets/favicon.png"
 features = [
   "content.action.edit",
   "content.code.copy",

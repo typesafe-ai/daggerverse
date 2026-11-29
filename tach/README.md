@@ -1,17 +1,20 @@
 # tach
 
-Dagger module that checks Python module boundaries with [tach](https://docs.gauge.sh), one check per project.
+A Dagger module that checks Python module boundaries with
+[tach](https://docs.gauge.sh). Each project with a `tach.toml` gets its own
+check, `tach/projects/check`.
 
-## Installation
+## Install the module
 
 ```sh
 dagger install github.com/typesafe-ai/daggerverse/tach
 ```
 
-## Usage
+## Run the checks
 
 ```sh
 dagger check --tach
 ```
 
-Learn more in [docs](https://daggerverse.docs.typesafe.ai/tach).
+The [module docs](https://daggerverse.docs.typesafe.ai/tach) explain how to
+lock tach, check one project, and change the settings.

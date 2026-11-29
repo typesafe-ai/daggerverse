@@ -1,87 +1,62 @@
 ---
 icon: lucide/rocket
-title: Overview
-description: A Dagger module that checks Python module boundaries with tach, one check per project.
+title: Check module boundaries
+description: Check the module boundaries of Python projects with tach, one Dagger check per project.
 ---
 
-# tach
+# Check module boundaries with tach
 
-A [Dagger](https://dagger.io) module that checks Python module boundaries with
-[tach](https://docs.gauge.sh).
+The `tach` Dagger module runs [tach](https://docs.gauge.sh) on each Python
+project that has a `tach.toml`. A check fails when a module imports from a
+layer above its own, or from a module that its `depends_on` list doesn't name.
 
-It runs over the Python projects whose root holds a `tach.toml`, each with the
-tach version its uv workspace's `uv.lock` locks. tach reads the source without
-importing it, so the check installs tach alone, not the project's dependencies.
-
-## Installation
+## Install the module
 
 ```console
 $ dagger install github.com/typesafe-ai/daggerverse/tach
 ```
 
-!!! hint
+## Lock tach in your uv workspace
 
-    The module discovers projects on its own. It runs over every project
-    (`pyproject.toml`) with a `tach.toml` next to it and skips the rest, so a
-    project that already uses tach needs only tach locked in its uv workspace.
-
-## Usage
-
-Every project gets its own check, called `check`. The checks run in parallel:
-
-```console
-$ dagger check --tach
-```
-
-`check` runs `tach check` from the project root, so tach reads the project's
-`tach.toml`. It fails on an import that the modules' layers or declared
-dependencies don't allow.
-
-Check a single project by its path (see
-[Select collection items](https://docs.dagger.io/using/checking/#select-collection-items)):
-
-```console
-$ dagger check --tach --tach-project=packages/core
-```
-
-## The tach version
-
-The check runs the tach that the project's uv workspace locks in its root
-project's `dev` dependency group, so it always matches the version the team
-runs locally:
+The check runs the tach version that your uv workspace locks in `uv.lock`. It
+reads the `dev` dependency group of the workspace's root project. Add tach to
+that group:
 
 ```console
 $ uv add --group dev tach
 ```
 
-A project outside a uv workspace, or whose workspace locks no tach in that
-group, fails with a message saying so. To use another group, set `group`.
+To lock tach in another group, set `group` in `dagger.toml`. See the
+[module settings](reference.md#module-settings).
 
-## Configuration
+## Run the checks
 
-The module's settings go in `dagger.toml`:
+Each project with a `tach.toml` next to its `pyproject.toml` gets its own
+`tach/projects/check`. Run every project's check:
 
-```toml title="dagger.toml"
-[modules.tach.settings]
-# Project paths to leave out of projects.
-exclude = ["**/tests/_packages/**"]
-# The dependency group of each uv workspace's root project that locks tach.
-group = "tach"
-# Additional arguments to pass to `tach check`.
-args = ["--exact"]
+```console
+$ dagger check --tach
 ```
 
-`baseContainer` sets the container tach is installed into. It needs `uv`; the
-default is the official `ghcr.io/astral-sh/uv` image.
+The checks run in parallel. Each one runs `tach check` in the project's root
+directory, so tach reads the project's `tach.toml`.
 
-### Per-project settings
+To check one project, pass its path relative to the workspace root:
 
-A project can override `group` and `args` in its own `pyproject.toml`. Any
-key you leave out keeps the module's value:
-
-```toml title="pyproject.toml"
-[tool.typesafe_daggerverse.tach]
-group = "lint"
+```console
+$ dagger check --tach --tach-project=packages/core
 ```
 
-`exclude` and `baseContainer` apply to the whole repository.
+The Dagger docs explain [how to select collection items](https://docs.dagger.io/using/checking/#select-collection-items).
+
+## Fix a failed check
+
+The error of a failed check carries tach's report.
+
+- If the report names an import that a layer forbids, move the code or change
+  the import.
+- If the report names a dependency that `depends_on` lacks, and you want that
+  dependency, run `tach sync` in the project. It adds the dependencies that
+  your code already uses to `tach.toml`.
+- If the error says that `uv.lock` locks no tach, add tach to the group that
+  the error names. Then run `uv lock`.
