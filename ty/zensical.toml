@@ -9,7 +9,8 @@ edit_uri = "edit/main/ty/docs/"
 copyright = "Copyright &copy; 2026 Typesafe AI"
 
 nav = [
-  { "Overview" = "index.md" },
+  { "Type check uv workspaces" = "index.md" },
+  { "Reference" = "reference.md" },
 ]
 
 [project.theme]
