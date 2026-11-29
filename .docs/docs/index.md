@@ -56,7 +56,7 @@
 
     [:octicons-book-16: Docs](./pyrefly/) · [:octicons-package-16: SDK](https://daggerverse.dev/mod/github.com/typesafe-ai/daggerverse/pyrefly) · [:octicons-mark-github-16: Source](https://github.com/typesafe-ai/daggerverse/tree/main/pyrefly)
 
--   ![tach](assets/logos/tach.svg){ .lg .middle style="width: 40px; height: 40px" } __tach__
+-   ![tach](assets/logos/tach.png){ .lg .middle style="width: 40px; height: 40px" } __tach__
 
     ---
 
