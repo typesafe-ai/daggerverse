@@ -43,8 +43,7 @@ installs from `uv.lock`.
 
 The `uv` module installs packages from its `uv-cache` cache volume. Dagger
 reuses the environment's layers until a dependency manifest changes, so an
-edit to source code reruns `ty check` alone. ty keeps no cache of its own, so
-each run checks the whole workspace.
+edit to source code reruns `ty check` alone.
 
 ## Module settings
 
