@@ -7,8 +7,7 @@ description: Check the module boundaries of Python projects with tach, one Dagge
 # Check module boundaries with tach
 
 The `tach` Dagger module runs [tach](https://docs.gauge.sh) on each Python
-project that has a `tach.toml`. A check fails when a module imports from a
-layer above its own, or from a module that its `depends_on` list doesn't name.
+project that has a `tach.toml`.
 
 ## Install the module
 
@@ -48,15 +47,3 @@ $ dagger check --tach --tach-project=packages/core
 ```
 
 The Dagger docs explain [how to select collection items](https://docs.dagger.io/using/checking/#select-collection-items).
-
-## Fix a failed check
-
-The error of a failed check carries tach's report.
-
-- If the report names an import that a layer forbids, move the code or change
-  the import.
-- If the report names a dependency that `depends_on` lacks, and you want that
-  dependency, run `tach sync` in the project. It adds the dependencies that
-  your code already uses to `tach.toml`.
-- If the error says that `uv.lock` locks no tach, add tach to the group that
-  the error names. Then run `uv lock`.
