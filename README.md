@@ -15,6 +15,7 @@ $ dagger install github.com/typesafe-ai/daggerverse/deptry
 $ dagger install github.com/typesafe-ai/daggerverse/zensical
 $ dagger install github.com/typesafe-ai/daggerverse/pyrefly
 $ dagger install github.com/typesafe-ai/daggerverse/tach
+$ dagger install github.com/typesafe-ai/daggerverse/ty
 ```
 
 ## Modules
@@ -31,3 +32,4 @@ $ dagger install github.com/typesafe-ai/daggerverse/tach
 | [`zensical`](./zensical) | Build [Zensical](https://zensical.org) docs sites. Each `zensical.toml` is its own check, built in its uv workspace's environment with configurable dependency groups and extras, so API-reference plugins can import the project. |
 | [`pyrefly`](./pyrefly) | Type check Python with [Pyrefly](https://pyrefly.org). Each uv workspace that installs `pyrefly` is its own check, run in the workspace's environment. |
 | [`tach`](./tach) | Check Python module boundaries with [tach](https://docs.gauge.sh). Each Python project with a `tach.toml` is its own check, run with the tach version its uv workspace's `uv.lock` locks. |
+| [`ty`](./ty) | Type check Python with [ty](https://docs.astral.sh/ty/). Each uv workspace that installs `ty` is its own check, run in the workspace's environment. |

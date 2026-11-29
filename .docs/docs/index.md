@@ -66,6 +66,16 @@
 
     [:octicons-book-16: Docs](./tach/) · [:octicons-package-16: SDK](https://daggerverse.dev/mod/github.com/typesafe-ai/daggerverse/tach) · [:octicons-mark-github-16: Source](https://github.com/typesafe-ai/daggerverse/tree/main/tach)
 
+-   ![ty](assets/logos/ty.svg){ .lg .middle style="width: 40px; height: 40px" } __ty__
+
+    ---
+
+    Type check Python with [ty](https://docs.astral.sh/ty/), one check per uv workspace.
+
+    ---
+
+    [:octicons-book-16: Docs](./ty/) · [:octicons-package-16: SDK](https://daggerverse.dev/mod/github.com/typesafe-ai/daggerverse/ty) · [:octicons-mark-github-16: Source](https://github.com/typesafe-ai/daggerverse/tree/main/ty)
+
 -   ![zizmor](assets/logos/zizmor.svg){ .lg .middle style="width: 40px; height: 40px" } __zizmor__
 
     ---

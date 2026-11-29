@@ -18,6 +18,7 @@ from dagger_clients.ruff import ruff
 from dagger_clients.setuptools_package_dir import setuptools_package_dir
 from dagger_clients.tach import TachProject, tach
 from dagger_clients.twingate import twingate
+from dagger_clients.ty import TyWorkspace, ty
 from dagger_clients.uv import UvCooldownPolicy, UvUpgradeStrategy, uv
 from dagger_clients.zensical import zensical
 
@@ -2116,6 +2117,86 @@ print("LAYER_CACHE_OK")
     async def tach_go_test(self) -> None:
         """Run the tach module's Go unit tests (the lock parsing and settings overrides, engine-free)."""
         await _go_test("tach").sync()
+
+    # ---- ty module checks ----
+
+    _TY_FIXTURE = "ty/tests/_packages/typed"
+
+    @check
+    @function
+    async def all_ty(self) -> None:
+        """Run all checks for the `ty` module in parallel."""
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(_in_span, self.ty_discovers_workspaces)
+            tg.start_soon(_in_span, self.ty_clean)
+            tg.start_soon(_in_span, self.ty_base_container_at_root)
+            tg.start_soon(_in_span, self.ty_fails_on_type_error)
+            tg.start_soon(_in_span, self.ty_workspace_settings)
+            tg.start_soon(_in_span, self.ty_go_test)
+
+    def _ty_broken_source(self) -> Directory:
+        return _src(self._TY_FIXTURE).with_new_file("src/typed/broken.py", 'count: int = "one"\n')
+
+    @function
+    async def ty_discovers_workspaces(self) -> None:
+        """`workspaces` holds the uv workspaces that install `ty`, and no other."""
+        pyproject = '[project]\nname = "x"\nversion = "0"\n'
+        src = (
+            core()
+            .directory()
+            .with_new_file("checked/pyproject.toml", pyproject)
+            .with_new_file("checked/uv.lock", 'version = 1\n\n[[package]]\nname = "ty"\nversion = "0.0.113"\n')
+            .with_new_file("unchecked/pyproject.toml", pyproject)
+            .with_new_file("unchecked/uv.lock", "version = 1\n")
+        )
+        paths = await ty(src.as_workspace()).workspaces().keys()
+        if paths != ["checked"]:
+            raise AssertionError(f"expected ['checked'], got {paths}")
+
+    @function
+    async def ty_clean(self) -> None:
+        """`check` passes in a workspace with no type error."""
+        await _run_check(ty(_src(self._TY_FIXTURE).as_workspace()).workspaces().get(".").check())
+
+    @function
+    async def ty_base_container_at_root(self) -> None:
+        """A base container whose working directory is `/` still checks only the workspace."""
+        base = _base().with_workdir("/")
+        workspace = ty(_src(self._TY_FIXTURE).as_workspace(), base_container=base).workspaces().get(".")
+        await _run_check(workspace.check())
+
+    @function
+    async def ty_fails_on_type_error(self) -> None:
+        """`check` fails on a type error."""
+        try:
+            await _run_check(ty(self._ty_broken_source().as_workspace()).workspaces().get(".").check())
+        except CheckFailedError:
+            return
+        raise AssertionError("expected ty check to fail on a type error")
+
+    @function
+    async def ty_workspace_settings(self) -> None:
+        """A workspace's `[tool.typesafe_daggerverse.ty]` table overrides the module's settings."""
+        pyproject = await _src(self._TY_FIXTURE).file("pyproject.toml").contents()
+
+        def workspace(table: str) -> TyWorkspace:
+            source = self._ty_broken_source().with_new_file(
+                "pyproject.toml", f"{pyproject}\n[tool.typesafe_daggerverse.ty]\n{table}"
+            )
+            return ty(source.as_workspace()).workspaces().get(".")
+
+        # The type error fails the check (see `ty_fails_on_type_error`) unless the workspace ignores its rule.
+        await _run_check(workspace('args = ["--ignore", "invalid-assignment"]\n').check())
+        try:
+            await workspace("allExtras = false\n").check().pass_()
+        except QueryError:
+            return
+        raise AssertionError("expected a key that is no setting to fail")
+
+    @function
+    async def ty_go_test(self) -> None:
+        """Run the ty module's Go unit tests (the settings overrides, engine-free)."""
+        await _go_test("ty").sync()
 
     @function
     async def zensical_site_settings(self) -> None:
