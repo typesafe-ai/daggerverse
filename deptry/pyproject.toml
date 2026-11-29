@@ -25,6 +25,7 @@ dagger-clients-pyproject = "dagger_clients"
 dev = [
     "pyrefly>=1.4.1",
     "pytest>=9.0.3",
+    "tach>=0.35.3",
     "zensical>=0.0.57",
 ]
 docs = [

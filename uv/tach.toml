@@ -1,0 +1,151 @@
+# Module boundaries for uv, checked by `tach check` (the `tach` module).
+#
+# Layers are listed from highest to lowest. A module may import from any layer below its
+# own without saying so. An import within a layer has to be declared in `depends_on`, and
+# an import from a higher layer is an error.
+source_roots = ["src"]
+exact = true
+forbid_circular_dependencies = true
+root_module = "forbid"
+
+layers = [
+    # The Dagger module: `uv` and its object types in `uv.main`.
+    "interface",
+    # A uv workspace: loading it, its source layout, and the package re-exporting both.
+    "workspace",
+    # Building a workspace's packages and environments.
+    "build",
+    # What a build reads and installs: the plan, the lock index, virtual environments, audits and bytecode.
+    "plan",
+    # One module per build backend, registered by the package.
+    "backends",
+    # The interface every build backend implements, and the paths they share.
+    "backend_api",
+    # Argument types and helpers. No Dagger object types.
+    "foundation",
+]
+
+[[modules]]
+path = "uv"
+layer = "interface"
+depends_on = ["uv.main"]
+
+[[modules]]
+path = "uv.main"
+layer = "interface"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace"
+layer = "workspace"
+depends_on = ["uv.workspace.workspace"]
+
+[[modules]]
+path = "uv.workspace.workspace"
+layer = "workspace"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.layout"
+layer = "workspace"
+depends_on = ["uv.workspace.workspace"]
+
+[[modules]]
+path = "uv.workspace.build"
+layer = "build"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.package"
+layer = "build"
+depends_on = []
+
+[[modules]]
+path = "uv.pip"
+layer = "build"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.plan"
+layer = "plan"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.index"
+layer = "plan"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.venv"
+layer = "plan"
+depends_on = []
+
+[[modules]]
+path = "uv.audit"
+layer = "plan"
+depends_on = []
+
+[[modules]]
+path = "uv.bytecode"
+layer = "plan"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends"
+layer = "backends"
+depends_on = ["uv.workspace.build_backends.flit", "uv.workspace.build_backends.hatchling", "uv.workspace.build_backends.maturin", "uv.workspace.build_backends.pdm", "uv.workspace.build_backends.poetry", "uv.workspace.build_backends.uv_build"]
+
+[[modules]]
+path = "uv.workspace.build_backends.flit"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.hatchling"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.maturin"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.pdm"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.poetry"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.uv_build"
+layer = "backends"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.handler"
+layer = "backend_api"
+depends_on = ["uv.workspace.build_backends.base"]
+
+[[modules]]
+path = "uv.workspace.build_backends.base"
+layer = "backend_api"
+depends_on = []
+
+[[modules]]
+path = "uv.workspace.build_backends.paths"
+layer = "backend_api"
+depends_on = []
+
+[[modules]]
+path = "uv.args"
+layer = "foundation"
+depends_on = []
+
+[[modules]]
+path = "uv.utils"
+layer = "foundation"
+depends_on = []

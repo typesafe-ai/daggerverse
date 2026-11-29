@@ -1,0 +1,65 @@
+# Module boundaries for github, checked by `tach check` (the `tach` module).
+#
+# Layers are listed from highest to lowest. A module may import from any layer below its
+# own without saying so. An import within a layer has to be declared in `depends_on`, and
+# an import from a higher layer is an error.
+source_roots = ["src"]
+exact = true
+forbid_circular_dependencies = true
+root_module = "forbid"
+
+layers = [
+    # The Dagger module: `github` and its `Github` object type.
+    "interface",
+    # The status monitor's Dagger object type, re-exported by its package.
+    "monitor",
+    # What the monitor does: GitHub's API, the polling loop, and the terminal report.
+    "engine",
+    # Plain data: the monitor's parameters and the status types. No I/O.
+    "data",
+]
+
+[[modules]]
+path = "github"
+layer = "interface"
+depends_on = ["github.main"]
+
+[[modules]]
+path = "github.main"
+layer = "interface"
+depends_on = []
+
+[[modules]]
+path = "github.status_monitor"
+layer = "monitor"
+depends_on = ["github.status_monitor.main"]
+
+[[modules]]
+path = "github.status_monitor.main"
+layer = "monitor"
+depends_on = []
+
+[[modules]]
+path = "github.status_monitor.api"
+layer = "engine"
+depends_on = []
+
+[[modules]]
+path = "github.status_monitor.watcher"
+layer = "engine"
+depends_on = ["github.status_monitor.render"]
+
+[[modules]]
+path = "github.status_monitor.render"
+layer = "engine"
+depends_on = []
+
+[[modules]]
+path = "github.status_monitor.types"
+layer = "data"
+depends_on = []
+
+[[modules]]
+path = "github.status_monitor.params"
+layer = "data"
+depends_on = []

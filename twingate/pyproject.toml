@@ -23,6 +23,7 @@ dagger-clients-core = "dagger_clients"
 dev = [
     "deptry==0.25.1",
     "pytest>=9.0.3",
+    "tach>=0.35.3",
 ]
 
 [tool.uv.workspace]

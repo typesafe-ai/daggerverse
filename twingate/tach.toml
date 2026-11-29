@@ -1,0 +1,24 @@
+# Module boundaries for twingate, checked by `tach check` (the `tach` module).
+#
+# Layers are listed from highest to lowest. A module may import from any layer below its
+# own without saying so. An import within a layer has to be declared in `depends_on`, and
+# an import from a higher layer is an error.
+source_roots = ["src"]
+exact = true
+forbid_circular_dependencies = true
+root_module = "forbid"
+
+layers = [
+    # The Dagger module: `twingate` re-exports its object types from `twingate.main`.
+    "interface",
+]
+
+[[modules]]
+path = "twingate"
+layer = "interface"
+depends_on = ["twingate.main"]
+
+[[modules]]
+path = "twingate.main"
+layer = "interface"
+depends_on = []
