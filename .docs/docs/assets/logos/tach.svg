@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Layers, as tach checks them: a stack where each may lean only on those below. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect x="8" y="8" width="48" height="12" rx="3" fill="#7c3aed"/>
+  <rect x="8" y="26" width="48" height="12" rx="3" fill="#8b5cf6"/>
+  <rect x="8" y="44" width="48" height="12" rx="3" fill="#a78bfa"/>
+</svg>

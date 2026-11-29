@@ -1,0 +1,15 @@
+# `high` may import from `low`, below it; `low` may not import from `high`.
+source_roots = ["src"]
+exact = true
+root_module = "ignore"
+layers = ["high", "low"]
+
+[[modules]]
+path = "layered.high"
+layer = "high"
+depends_on = []
+
+[[modules]]
+path = "layered.low"
+layer = "low"
+depends_on = []

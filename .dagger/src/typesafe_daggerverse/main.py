@@ -16,6 +16,7 @@ from dagger_clients.pyproject import pyproject
 from dagger_clients.pyrefly import PyreflyWorkspace, pyrefly
 from dagger_clients.ruff import ruff
 from dagger_clients.setuptools_package_dir import setuptools_package_dir
+from dagger_clients.tach import TachProject, tach
 from dagger_clients.twingate import twingate
 from dagger_clients.uv import UvCooldownPolicy, UvUpgradeStrategy, uv
 from dagger_clients.zensical import zensical
@@ -2017,6 +2018,104 @@ print("LAYER_CACHE_OK")
     async def pyrefly_go_test(self) -> None:
         """Run the pyrefly module's Go unit tests (the settings overrides, engine-free)."""
         await _go_test("pyrefly").sync()
+
+    # ---- tach module checks ----
+
+    _TACH_FIXTURE = "tach/tests/_packages/layered"
+
+    @check
+    @function
+    async def all_tach(self) -> None:
+        """Run all checks for the `tach` module in parallel."""
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(_in_span, self.tach_discovers_projects)
+            tg.start_soon(_in_span, self.tach_clean)
+            tg.start_soon(_in_span, self.tach_fails_on_layer_violation)
+            tg.start_soon(_in_span, self.tach_version_from_lock_group)
+            tg.start_soon(_in_span, self.tach_project_settings)
+            tg.start_soon(_in_span, self.tach_go_test)
+
+    def _tach_project(self, source: Directory, **kwargs: Any) -> TachProject:
+        return tach(source.as_workspace(), **kwargs).projects().get(".")
+
+    def _tach_broken_source(self) -> Directory:
+        """The fixture with `low` importing `high`, a layer above it."""
+        return _src(self._TACH_FIXTURE).with_new_file(
+            "src/layered/low.py", "from layered.high import doubled\n\nvalue = 1\n"
+        )
+
+    @function
+    async def tach_discovers_projects(self) -> None:
+        """`projects` holds the projects whose root holds a `tach.toml`, other than generated ones."""
+        pyproject_ = '[project]\nname = "x"\nversion = "0"\n'
+        generated = pyproject_ + "\n[tool.dagger]\ngenerated = true\n"
+        src = (
+            core()
+            .directory()
+            .with_new_file("checked/pyproject.toml", pyproject_)
+            .with_new_file("checked/tach.toml", 'source_roots = ["src"]\n')
+            .with_new_file("unchecked/pyproject.toml", pyproject_)
+            .with_new_file("generated/pyproject.toml", generated)
+            .with_new_file("generated/tach.toml", 'source_roots = ["src"]\n')
+        )
+        paths = await tach(src.as_workspace()).projects().keys()
+        if paths != ["checked"]:
+            raise AssertionError(f"expected ['checked'], got {paths}")
+
+    @function
+    async def tach_clean(self) -> None:
+        """`check` passes in a project whose imports keep to its layers."""
+        await _run_check(self._tach_project(_src(self._TACH_FIXTURE)).check())
+
+    @function
+    async def tach_fails_on_layer_violation(self) -> None:
+        """`check` fails on an import from a higher layer, and its error carries tach's report."""
+        try:
+            await _run_check(self._tach_project(self._tach_broken_source()).check())
+        except CheckFailedError as exc:
+            if "Layer 'low'" not in str(exc):
+                raise AssertionError(f"expected tach's report in the error, got: {exc}") from exc
+            return
+        raise AssertionError("expected tach check to fail on a layer violation")
+
+    @function
+    async def tach_version_from_lock_group(self) -> None:
+        """`version` is the tach the uv.lock locks in `group` of its root project, and fails for a group without it."""
+        fixture = _src(self._TACH_FIXTURE)
+        if (version := await self._tach_project(fixture).version()) != "0.35.3":
+            raise AssertionError(f"expected the fixture's locked 0.35.3, got {version}")
+        try:
+            await self._tach_project(fixture, group="lint").version()
+        except QueryError as exc:
+            if "uv add --group lint tach" not in str(exc):
+                raise AssertionError(f"expected the error to say how to lock tach, got: {exc}") from exc
+            return
+        raise AssertionError("expected a group without tach to fail")
+
+    @function
+    async def tach_project_settings(self) -> None:
+        """A project's `[tool.typesafe_daggerverse.tach]` table overrides the module's settings."""
+        pyproject_ = await _src(self._TACH_FIXTURE).file("pyproject.toml").contents()
+
+        def project(table: str) -> TachProject:
+            source = _src(self._TACH_FIXTURE).with_new_file(
+                "pyproject.toml", f"{pyproject_}\n[tool.typesafe_daggerverse.tach]\n{table}"
+            )
+            return self._tach_project(source, group="lint")
+
+        # The module's `lint` group has no tach (see `tach_version_from_lock_group`); the project's `dev` does.
+        if (version := await project('group = "dev"\n').version()) != "0.35.3":
+            raise AssertionError(f"expected the project's group to win, got {version}")
+        try:
+            await project('groups = ["dev"]\n').version()
+        except QueryError:
+            return
+        raise AssertionError("expected a key that is no setting to fail")
+
+    @function
+    async def tach_go_test(self) -> None:
+        """Run the tach module's Go unit tests (the lock parsing and settings overrides, engine-free)."""
+        await _go_test("tach").sync()
 
     @function
     async def zensical_site_settings(self) -> None:

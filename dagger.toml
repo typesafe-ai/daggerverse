@@ -20,6 +20,9 @@ source = "zensical"
 [modules.pyrefly]
 source = "pyrefly"
 
+[modules.tach]
+source = "tach"
+
 # Test fixtures under uv/tests/_packages are deliberately broken or vulnerable;
 # the .dagger checks exercise them directly.
 [modules.deptry.settings]
@@ -32,6 +35,9 @@ exclude = ["**/tests/_packages/**", "uv/tests/setuptools-package-dir", "deptry"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.pyrefly.settings]
+exclude = ["**/tests/_packages/**"]
+
+[modules.tach.settings]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
@@ -86,7 +92,7 @@ clients = ["./uv"]
 targetVersion = "v1.0.0-beta.30"
 
 [sdks.python.scopes.".dagger"]
-clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly"]
+clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach"]
 is-module = true
 
 [sdks.python.scopes.".dagger".settings]
@@ -120,6 +126,14 @@ name = "pyrefly"
 clients = ["./uv"]
 
 [sdks.go.scopes.pyrefly.settings]
+targetVersion = "v1.0.0-beta.30"
+
+[sdks.go.scopes.tach]
+is-module = true
+name = "tach"
+clients = ["./pyproject"]
+
+[sdks.go.scopes.tach.settings]
 targetVersion = "v1.0.0-beta.30"
 
 [modules.dagger-skill]
