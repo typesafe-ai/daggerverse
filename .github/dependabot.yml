@@ -1,9 +1,11 @@
 version: 2
 updates:
-  # Each module pins the images it uses by default in src/<package>/images/<name>/Dockerfile.
+  # Each module pins the images it uses by default in src/<package>/images/<name>/Dockerfile,
+  # or images/<name>/Dockerfile for a Go module, which embeds it.
   - package-ecosystem: docker
     directories:
       - "/*/src/*/images/*"
+      - "/*/images/*"
     schedule:
       interval: weekly
     cooldown:
@@ -25,7 +27,7 @@ updates:
     ignore:
       - dependency-name: "*"
 
-  # The Go Dagger modules (pyproject, pyrefly) pin go.opentelemetry.io/* to the set the
+  # The Go Dagger modules (pyproject, pyrefly, tach) pin go.opentelemetry.io/* to the set the
   # Dagger Go SDK generates against. Dependabot bumps one otel module at a time,
   # which breaks the build (e.g. `undefined: log.KeyValue` in otel/sdk/log); they move
   # only with `dagger develop`. `ignore` stops security updates for them; the zero

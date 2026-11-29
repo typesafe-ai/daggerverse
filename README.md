@@ -14,6 +14,7 @@ $ dagger install github.com/typesafe-ai/daggerverse/zizmor
 $ dagger install github.com/typesafe-ai/daggerverse/deptry
 $ dagger install github.com/typesafe-ai/daggerverse/zensical
 $ dagger install github.com/typesafe-ai/daggerverse/pyrefly
+$ dagger install github.com/typesafe-ai/daggerverse/tach
 ```
 
 ## Modules
@@ -29,3 +30,4 @@ $ dagger install github.com/typesafe-ai/daggerverse/pyrefly
 | [`deptry`](./deptry) | Find unused, missing, misplaced, and transitive Python dependencies with [deptry](https://deptry.com). Each Python project (`pyproject.toml`) in the source tree is its own check, and the checks run in parallel. |
 | [`zensical`](./zensical) | Build [Zensical](https://zensical.org) docs sites. Each `zensical.toml` is its own check, built in its uv workspace's environment with configurable dependency groups and extras, so API-reference plugins can import the project. |
 | [`pyrefly`](./pyrefly) | Type check Python with [Pyrefly](https://pyrefly.org). Each uv workspace that installs `pyrefly` is its own check, run in the workspace's environment. |
+| [`tach`](./tach) | Check Python module boundaries with [tach](https://docs.gauge.sh). Each Python project with a `tach.toml` is its own check, run with the tach version its uv workspace's `uv.lock` locks. |

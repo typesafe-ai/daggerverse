@@ -1,0 +1,24 @@
+# Module boundaries for this repository's dev module, checked by `tach check` (the `tach` module).
+#
+# Layers are listed from highest to lowest. A module may import from any layer below its
+# own without saying so. An import within a layer has to be declared in `depends_on`, and
+# an import from a higher layer is an error.
+source_roots = ["src"]
+exact = true
+forbid_circular_dependencies = true
+root_module = "forbid"
+
+layers = [
+    # The dev module: `typesafe_daggerverse` re-exports its object type from `typesafe_daggerverse.main`.
+    "interface",
+]
+
+[[modules]]
+path = "typesafe_daggerverse"
+layer = "interface"
+depends_on = ["typesafe_daggerverse.main"]
+
+[[modules]]
+path = "typesafe_daggerverse.main"
+layer = "interface"
+depends_on = []

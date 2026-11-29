@@ -24,6 +24,7 @@ dev = [
     "deptry==0.25.1",
     "pyrefly>=1.4.1",
     "pytest>=8",
+    "tach>=0.35.3",
 ]
 
 [tool.uv.workspace]

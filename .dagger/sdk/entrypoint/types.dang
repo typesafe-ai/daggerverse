@@ -25,6 +25,11 @@ type ModuleTypes {
             .withCheck
         )
         .withFunction(
+          function("all_tach", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Run all checks for the `tach` module in parallel.")
+            .withCheck
+        )
+        .withFunction(
           function("all_uv", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("Run all checks for the `uv` module in parallel.")
             .withCheck
@@ -163,6 +168,30 @@ type ModuleTypes {
         .withFunction(
           function("ruff_format_fix", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("The `format` generator formats a dirty file and changes nothing else.")
+        )
+        .withFunction(
+          function("tach_clean", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`check` passes in a project whose imports keep to its layers.")
+        )
+        .withFunction(
+          function("tach_discovers_projects", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`projects` holds the projects whose root holds a `tach.toml`, other than generated ones.")
+        )
+        .withFunction(
+          function("tach_fails_on_layer_violation", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`check` fails on an import from a higher layer, and its error carries tach's report.")
+        )
+        .withFunction(
+          function("tach_go_test", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Run the tach module's Go unit tests (the lock parsing and settings overrides, engine-free).")
+        )
+        .withFunction(
+          function("tach_project_settings", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A project's `[tool.typesafe_daggerverse.tach]` table overrides the module's settings.")
+        )
+        .withFunction(
+          function("tach_version_from_lock_group", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`version` is the tach the uv.lock locks in `group` of its root project, and fails for a group without it.")
         )
         .withFunction(
           function("twingate_build", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

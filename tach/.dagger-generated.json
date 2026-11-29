@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "cmd/tach-dispatch/main.go": "7f0893133f65047c28dd112d1ca8e6ec717838f8100512cc61ee8b5ca25a7f18",
+    "dagger.gen.go": "1fa4b50cdab8c7d6bf5594b52efc25e65209aa412eed2eef68c21bd4ad68b103",
+    "internal/dagger/dagger.gen.go": "13af41aabf0464af4951574ba8fa71a8e210070126e0a0f44055733ffc0ee9e7",
+    "internal/dagger/entrypoint/main.dang": "eef8a7a12f44679930ee75b6bff424db682ffa59256498d4007e0db28444f945",
+    "internal/dagger/entrypoint/runtime/dagger.gen.go.src": "2eefd60a6406fc6ae4919b72a9ca68bd8f9ec631cee427acd6a9f3782dc2151f",
+    "internal/dagger/entrypoint/runtime/main.go.src": "ca4472dbfbc8d9db9fd6d871954340fe999a4652336c24348e93f6bdec3137b6"
+  }
+}

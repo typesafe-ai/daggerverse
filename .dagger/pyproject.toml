@@ -2,7 +2,7 @@
 name = "typesafe-daggerverse"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["dagger-io", "anyio", "dagger-clients-core", "dagger-clients-github", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly"]
+dependencies = ["dagger-io", "anyio", "dagger-clients-core", "dagger-clients-github", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly", "dagger-clients-tach"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]
@@ -22,6 +22,7 @@ dagger-clients-pyproject = { workspace = true }
 dagger-clients-setuptools-package-dir = { workspace = true }
 dagger-clients-zensical = { workspace = true }
 dagger-clients-pyrefly = { workspace = true }
+dagger-clients-tach = { workspace = true }
 
 # Map distributions to the import packages they ship, so deptry doesn't flag
 # those imports as missing/unused: `dagger-io` ships `dagger`, `pyyaml` ships
@@ -42,15 +43,17 @@ dagger-clients-pyproject = "dagger_clients"
 dagger-clients-setuptools-package-dir = "dagger_clients"
 dagger-clients-zensical = "dagger_clients"
 dagger-clients-pyrefly = "dagger_clients"
+dagger-clients-tach = "dagger_clients"
 
 [dependency-groups]
 dev = [
     "deptry==0.25.1",
     "pyrefly>=1.4.1",
+    "tach>=0.35.3",
 ]
 
 [tool.uv.workspace]
-members = ["sdk", "clients/core", "clients/github", "clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly"]
+members = ["sdk", "clients/core", "clients/github", "clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly", "clients/tach"]
 
 [tool.pyrefly]
 preset = "strict"
