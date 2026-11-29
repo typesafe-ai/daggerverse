@@ -14,6 +14,7 @@ members = [
     "dagger-clients-setuptools-package-dir",
     "dagger-clients-tach",
     "dagger-clients-twingate",
+    "dagger-clients-ty",
     "dagger-clients-uv",
     "dagger-clients-zensical",
     "dagger-clients-zizmor",
@@ -274,6 +275,21 @@ requires-dist = [
 name = "dagger-clients-twingate"
 version = "0.0.0"
 source = { editable = "clients/twingate" }
+dependencies = [
+    { name = "dagger-clients-core" },
+    { name = "dagger-io" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dagger-clients-core", editable = "clients/core" },
+    { name = "dagger-io", editable = "sdk" },
+]
+
+[[package]]
+name = "dagger-clients-ty"
+version = "0.0.0"
+source = { editable = "clients/ty" }
 dependencies = [
     { name = "dagger-clients-core" },
     { name = "dagger-io" },
@@ -928,6 +944,7 @@ dependencies = [
     { name = "dagger-clients-setuptools-package-dir" },
     { name = "dagger-clients-tach" },
     { name = "dagger-clients-twingate" },
+    { name = "dagger-clients-ty" },
     { name = "dagger-clients-uv" },
     { name = "dagger-clients-zensical" },
     { name = "dagger-clients-zizmor" },
@@ -955,6 +972,7 @@ requires-dist = [
     { name = "dagger-clients-setuptools-package-dir", editable = "clients/setuptools-package-dir" },
     { name = "dagger-clients-tach", editable = "clients/tach" },
     { name = "dagger-clients-twingate", editable = "clients/twingate" },
+    { name = "dagger-clients-ty", editable = "clients/ty" },
     { name = "dagger-clients-uv", editable = "clients/uv" },
     { name = "dagger-clients-zensical", editable = "clients/zensical" },
     { name = "dagger-clients-zizmor", editable = "clients/zizmor" },

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "files": {
+    "cmd/ty-dispatch/main.go": "0e755eb003f67cc4a0939e128c06dcf2037065e6014f316c03fe77ee447f635b",
+    "dagger.gen.go": "966150ac653b878c42c8b68715451a1cc6dd8adecb3be578ab98ddcd81ec45a6",
+    "internal/dagger/dagger.gen.go": "53e487ae4066ac3f4c687624b8b513af787eafa7d6dab5340406fddfd98cf307",
+    "internal/dagger/entrypoint/main.dang": "d76f2eaecf60924357075c8807a99017526a4be1367d273e2ec0bf26ef917517",
+    "internal/dagger/entrypoint/runtime/dagger.gen.go.src": "1729443000001ff522e2a2c55d7130e14de8ef297f2543f705737fc3c5001533",
+    "internal/dagger/entrypoint/runtime/main.go.src": "eed31f502962f3125d34d42762701ce912551d59b663bec08d5efc60920a172d"
+  }
+}
