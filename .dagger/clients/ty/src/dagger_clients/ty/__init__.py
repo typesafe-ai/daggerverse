@@ -30,7 +30,6 @@ _check_core(NAME, CORE_DIGEST, _installed_core)
 from dagger_clients.core import (  # noqa: E402
     CacheVolume,
     Changeset,
-    Check,
     Container,
     Workspace,
 )
@@ -86,27 +85,16 @@ class Ty(_Type):
 class TyWorkspace(_Type):
     """ One uv workspace that ty type checks.  """
 
-    def check(self) -> Check:
+    def check(self) -> Changeset:
         """
-        Type check this workspace with `ty check`. Fails on any error-level
-        diagnostic.
+        Type check this workspace and fix what ty can with `ty check --fix`.
+
+        Fails on any error-level diagnostic ty can't fix, which applies none
+        of
+        the fixes. As a check, it also fails while a fix is left to apply.
         """
         _args: list[_Arg] = []
         _ctx = self._select("check", _args)
-        return Check(_ctx)
-
-    def fix(self) -> Changeset:
-        """
-        Apply the fixes ty has for this workspace's diagnostics (`ty check
-        --fix`).
-
-        ty fixes what it can, such as unused suppression comments, and leaves
-        the
-        rest for `check` to report, so this succeeds while unfixable errors
-        remain.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("fix", _args)
         return Changeset(_ctx)
 
     async def id(self) -> str:
@@ -158,6 +146,22 @@ class TyWorkspace(_Type):
         _args: list[_Arg] = []
         _ctx = self._select("path", _args)
         return await _ctx.execute(str)
+
+    def update_baseline(self) -> Changeset:
+        """
+        Record every diagnostic ty finds in the workspace's baseline file (`ty
+        check --update-baseline`).
+
+        `check` then fails only on the diagnostics that aren't in the
+        baseline,
+        which lets a codebase adopt ty before its existing errors are fixed.
+        The
+        diagnostics are those of the environment `check` runs in. Needs the
+        `baseline` option set in the workspace's ty configuration.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("updateBaseline", _args)
+        return Changeset(_ctx)
 
 
 class TyWorkspaces(_Type):

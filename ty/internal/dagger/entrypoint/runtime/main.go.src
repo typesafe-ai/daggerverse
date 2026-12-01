@@ -7,6 +7,7 @@ import (
 	"fmt"
 	posixpath "path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"dagger.io/dagger/core"
@@ -71,6 +72,13 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, string,
 	if err != nil {
 		return nil, "", err
 	}
+	version, err := ctr.WithExec([]string{"ty", "version"}).Stdout(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := checkVersion(version); err != nil {
+		return nil, "", fmt.Errorf("%s: %w", m.Path, err)
+	}
 	// The build copies each member's files. Add the rest of the workspace's
 	// tree, such as a `ty.toml` at the root of a workspace with no root package.
 	root := workdir
@@ -78,6 +86,23 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, string,
 		root = strings.TrimSuffix(workdir, "/"+m.Path)
 	}
 	return ctr.WithDirectory(root, workspace.Source()), workdir, nil
+}
+
+// checkVersion fails unless `ty version` printed ty 1.0.0 or later, the first release with stable `--fix` and baselines.
+func checkVersion(output string) error {
+	// e.g. "ty 1.0.0 (e0e69c2f6 2026-12-01)"
+	fields := strings.Fields(output)
+	if len(fields) < 2 {
+		return fmt.Errorf("can't read ty's version from %q", output)
+	}
+	major, err := strconv.Atoi(strings.SplitN(fields[1], ".", 2)[0])
+	if err != nil {
+		return fmt.Errorf("can't read ty's version from %q", output)
+	}
+	if major < 1 {
+		return fmt.Errorf("ty %s is locked, but the ty module needs ty 1.0.0 or later; raise the workspace's ty requirement and relock", fields[1])
+	}
+	return nil
 }
 
 // failure folds ty's report into the error of a failed exec, which otherwise reads just "exit code N".
@@ -95,43 +120,37 @@ func (m *TyWorkspace) failure(err error) error {
 	return fmt.Errorf("ty found errors in %s (exit code %d):\n\n%s", m.Path, exec.ExitCode, strings.Join(report, "\n"))
 }
 
-// Type check this workspace with `ty check`. Fails on any error-level diagnostic.
+// Type check this workspace and fix what ty can with `ty check --fix`.
 //
-// +check
-func (m *TyWorkspace) Check(ctx context.Context) error {
-	ctr, _, err := m.container(ctx)
-	if err != nil {
-		return err
-	}
-	_, err = ctr.WithExec(append([]string{"ty", "check"}, m.Args...)).Sync(ctx)
-	return m.failure(err)
-}
-
-// Apply the fixes ty has for this workspace's diagnostics (`ty check --fix`).
-//
-// ty fixes what it can, such as unused suppression comments, and leaves the
-// rest for `check` to report, so this succeeds while unfixable errors remain.
+// Fails on any error-level diagnostic ty can't fix, which applies none of
+// the fixes. As a check, it also fails while a fix is left to apply.
 //
 // +generate
-func (m *TyWorkspace) Fix(ctx context.Context) (*dagger.Changeset, error) {
+func (m *TyWorkspace) Check(ctx context.Context) (*dagger.Changeset, error) {
+	return m.run(ctx, "--fix")
+}
+
+// Record every diagnostic ty finds in the workspace's baseline file (`ty check --update-baseline`).
+//
+// `check` then fails only on the diagnostics that aren't in the baseline,
+// which lets a codebase adopt ty before its existing errors are fixed. The
+// diagnostics are those of the environment `check` runs in. Needs the
+// `baseline` option set in the workspace's ty configuration.
+func (m *TyWorkspace) UpdateBaseline(ctx context.Context) (*dagger.Changeset, error) {
+	return m.run(ctx, "--update-baseline")
+}
+
+// run returns the edits `ty check <flag>` makes to the workspace, or ty's report when it fails.
+func (m *TyWorkspace) run(ctx context.Context, flag string) (*dagger.Changeset, error) {
 	ctr, workdir, err := m.container(ctx)
 	if err != nil {
 		return nil, err
 	}
-	fixed := ctr.WithExec(append([]string{"ty", "check", "--fix"}, m.Args...), dagger.ContainerWithExecOpts{Expect: dagger.ReturnTypeAny})
-	// ty exits 1 on the diagnostics it leaves. A higher code is a failed run, such as an invalid configuration.
-	code, err := fixed.ExitCode(ctx)
+	ran, err := ctr.WithExec(append([]string{"ty", "check", flag}, m.Args...)).Sync(ctx)
 	if err != nil {
-		return nil, err
+		return nil, m.failure(err)
 	}
-	if code > 1 {
-		stderr, err := fixed.Stderr(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return nil, fmt.Errorf("ty failed in %s (exit code %d):\n\n%s", m.Path, code, strings.TrimSpace(stderr))
-	}
-	return m.changes(ctr, fixed, workdir), nil
+	return m.changes(ctr, ran, workdir), nil
 }
 
 // changes returns ty's edits to the workspace: both sides come from the same container, so nothing else differs.

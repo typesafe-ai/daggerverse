@@ -6,13 +6,15 @@ description: The checks, discovery, environment, and settings of the ty Dagger m
 
 # Reference
 
-## Checks
+## Checks and generators
 
-| Check | What it runs |
-| --- | --- |
-| `ty/workspaces/check` | `ty check` in the root directory of one uv workspace. |
+| Function | Kind | What it runs |
+| --- | --- | --- |
+| `ty/workspaces/check` | Generator | `ty check --fix` in the root directory of one uv workspace. It fails on an error ty can't fix. |
+| `ty/workspaces/check/stale` | Check | The generator. It fails when the generator fails or has a fix left to apply. |
+| `update-baseline` | Function | `ty check --update-baseline`. It writes the workspace's baseline file. |
 
-The module creates one check for each uv workspace. To select one, pass
+The module creates one generator, and so one check, for each uv workspace. To select one, pass
 `--ty-workspace=<path>`, where `<path>` is the workspace's root relative to the
 Dagger workspace root. The root itself is `.`.
 
@@ -36,8 +38,8 @@ environment that the check runs in:
   extras in `extras`.
 - It leaves out the packages in `noInstallPackages`.
 
-The environment must provide ty. The check runs the ty that the environment
-installs from `uv.lock`.
+The environment must provide ty 1.0.0 or later. The check runs the ty that the
+environment installs from `uv.lock`, and fails when that ty is older.
 
 ## Caching
 

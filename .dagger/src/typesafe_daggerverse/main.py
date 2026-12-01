@@ -2121,6 +2121,8 @@ print("LAYER_CACHE_OK")
     # ---- ty module checks ----
 
     _TY_FIXTURE = "ty/tests/_packages/typed"
+    # The same project, locking a ty older than the module supports.
+    _TY_OLD_FIXTURE = "ty/tests/_packages/old-ty"
 
     @check
     @function
@@ -2131,13 +2133,30 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.ty_clean)
             tg.start_soon(_in_span, self.ty_base_container_at_root)
             tg.start_soon(_in_span, self.ty_fails_on_type_error)
+            tg.start_soon(_in_span, self.ty_fixes)
+            tg.start_soon(_in_span, self.ty_fails_on_invalid_config)
+            tg.start_soon(_in_span, self.ty_baseline)
+            tg.start_soon(_in_span, self.ty_rejects_old_ty)
             tg.start_soon(_in_span, self.ty_workspace_settings)
-            tg.start_soon(_in_span, self.ty_fix)
-            tg.start_soon(_in_span, self.ty_fix_fails_on_invalid_config)
             tg.start_soon(_in_span, self.ty_go_test)
+
+    def _ty_workspace(self, source: Directory, **kwargs: Any) -> TyWorkspace:
+        return ty(source.as_workspace(), **kwargs).workspaces().get(".")
 
     def _ty_broken_source(self) -> Directory:
         return _src(self._TY_FIXTURE).with_new_file("src/typed/broken.py", 'count: int = "one"\n')
+
+    async def _ty_with_config(self, table: str) -> Directory:
+        """The fixture with `table` appended to its `pyproject.toml`."""
+        pyproject = await _src(self._TY_FIXTURE).file("pyproject.toml").contents()
+        return _src(self._TY_FIXTURE).with_new_file("pyproject.toml", f"{pyproject}\n{table}")
+
+    async def _ty_fails(self, workspace: TyWorkspace, message: str) -> None:
+        try:
+            await workspace.check().sync()
+        except QueryError:
+            return
+        raise AssertionError(message)
 
     @function
     async def ty_discovers_workspaces(self) -> None:
@@ -2147,7 +2166,7 @@ print("LAYER_CACHE_OK")
             core()
             .directory()
             .with_new_file("checked/pyproject.toml", pyproject)
-            .with_new_file("checked/uv.lock", 'version = 1\n\n[[package]]\nname = "ty"\nversion = "0.0.113"\n')
+            .with_new_file("checked/uv.lock", 'version = 1\n\n[[package]]\nname = "ty"\nversion = "1.0.0"\n')
             .with_new_file("unchecked/pyproject.toml", pyproject)
             .with_new_file("unchecked/uv.lock", "version = 1\n")
         )
@@ -2157,24 +2176,65 @@ print("LAYER_CACHE_OK")
 
     @function
     async def ty_clean(self) -> None:
-        """`check` passes in a workspace with no type error."""
-        await _run_check(ty(_src(self._TY_FIXTURE).as_workspace()).workspaces().get(".").check())
+        """`check` changes nothing in a workspace with no type error."""
+        if not await self._ty_workspace(_src(self._TY_FIXTURE)).check().is_empty():
+            raise AssertionError("expected check to change nothing in a clean workspace")
 
     @function
     async def ty_base_container_at_root(self) -> None:
         """A base container whose working directory is `/` still checks only the workspace."""
-        base = _base().with_workdir("/")
-        workspace = ty(_src(self._TY_FIXTURE).as_workspace(), base_container=base).workspaces().get(".")
-        await _run_check(workspace.check())
+        workspace = self._ty_workspace(_src(self._TY_FIXTURE), base_container=_base().with_workdir("/"))
+        if not await workspace.check().is_empty():
+            raise AssertionError("expected check to change nothing in a clean workspace")
 
     @function
     async def ty_fails_on_type_error(self) -> None:
-        """`check` fails on a type error."""
+        """`check` fails on a type error ty can't fix."""
+        await self._ty_fails(self._ty_workspace(self._ty_broken_source()), "expected check to fail on a type error")
+
+    @function
+    async def ty_fixes(self) -> None:
+        """`check` returns the fixes ty makes, here an unused suppression comment removed."""
+        source = _src(self._TY_FIXTURE).with_new_file(
+            "src/typed/suppressed.py", "value: int = 1  # ty: ignore[invalid-assignment]\n"
+        )
+        fixed = self._ty_workspace(source).check()
+        if (paths := await fixed.modified_paths()) != ["src/typed/suppressed.py"]:
+            raise AssertionError(f"expected only the suppressed file to change, got {paths}")
+        if (after := await fixed.layer().file("src/typed/suppressed.py").contents()) != "value: int = 1\n":
+            raise AssertionError(f"expected the unused suppression removed, got {after!r}")
+
+    @function
+    async def ty_fails_on_invalid_config(self) -> None:
+        """`check` fails when ty can't run, such as on an invalid configuration."""
+        source = await self._ty_with_config("[tool.ty.rules]\nno-such-rule = 1\n")
+        await self._ty_fails(self._ty_workspace(source), "expected check to fail on an invalid configuration")
+
+    @function
+    async def ty_baseline(self) -> None:
+        """`update_baseline` records the type errors, and `check` then passes."""
+        fixture = _src(self._TY_FIXTURE)
+        # `[tool.ty.src]` is the fixture's last table, so `baseline` goes in a `[tool.ty]` of its own.
+        pyproject = await fixture.file("pyproject.toml").contents()
+        broken = self._ty_broken_source().with_new_file(
+            "pyproject.toml", f'{pyproject}\n[tool.ty]\nbaseline = "ty-baseline.json"\n'
+        )
+        recorded = self._ty_workspace(broken).update_baseline()
+        if (added := await recorded.added_paths()) != ["ty-baseline.json"]:
+            raise AssertionError(f"expected only the baseline to be added, got {added}")
+        if not await self._ty_workspace(broken.with_changes(recorded)).check().is_empty():
+            raise AssertionError("expected check to pass with the errors in the baseline")
+
+    @function
+    async def ty_rejects_old_ty(self) -> None:
+        """`check` fails on a workspace that locks a ty older than 1.0.0, naming the version."""
         try:
-            await _run_check(ty(self._ty_broken_source().as_workspace()).workspaces().get(".").check())
-        except CheckFailedError:
+            await self._ty_workspace(_src(self._TY_OLD_FIXTURE)).check().sync()
+        except QueryError as exc:
+            if "0.0.113" not in str(exc):
+                raise AssertionError(f"expected the error to name the locked version, got: {exc}") from exc
             return
-        raise AssertionError("expected ty check to fail on a type error")
+        raise AssertionError("expected check to fail on ty 0.0.113")
 
     @function
     async def ty_workspace_settings(self) -> None:
@@ -2185,45 +2245,16 @@ print("LAYER_CACHE_OK")
             source = self._ty_broken_source().with_new_file(
                 "pyproject.toml", f"{pyproject}\n[tool.typesafe_daggerverse.ty]\n{table}"
             )
-            return ty(source.as_workspace()).workspaces().get(".")
+            return self._ty_workspace(source)
 
         # The type error fails the check (see `ty_fails_on_type_error`) unless the workspace ignores its rule.
-        await _run_check(workspace('args = ["--ignore", "invalid-assignment"]\n').check())
-        try:
-            await workspace("allExtras = false\n").check().pass_()
-        except QueryError:
-            return
-        raise AssertionError("expected a key that is no setting to fail")
-
-    @function
-    async def ty_fix(self) -> None:
-        """`fix` applies ty's fixes and keeps them while an unfixable error remains."""
-        source = self._ty_broken_source().with_new_file(
-            "src/typed/suppressed.py", "value: int = 1  # ty: ignore[invalid-assignment]\n"
-        )
-        fixed = ty(source.as_workspace()).workspaces().get(".").fix()
-        if await fixed.modified_paths() != ["src/typed/suppressed.py"]:
-            raise AssertionError(f"expected only the suppressed file to change, got {await fixed.modified_paths()}")
-        after = await fixed.layer().file("src/typed/suppressed.py").contents()
-        if after != "value: int = 1\n":
-            raise AssertionError(f"expected the unused suppression removed, got {after!r}")
-
-    @function
-    async def ty_fix_fails_on_invalid_config(self) -> None:
-        """`fix` fails when ty can't run, rather than returning no fixes."""
-        pyproject = await _src(self._TY_FIXTURE).file("pyproject.toml").contents()
-        source = _src(self._TY_FIXTURE).with_new_file(
-            "pyproject.toml", f"{pyproject}\n[tool.ty.rules]\nno-such-rule = 1\n"
-        )
-        try:
-            await ty(source.as_workspace()).workspaces().get(".").fix().sync()
-        except QueryError:
-            return
-        raise AssertionError("expected fix to fail on an invalid configuration")
+        if not await workspace('args = ["--ignore", "invalid-assignment"]\n').check().is_empty():
+            raise AssertionError("expected check to pass with the rule ignored")
+        await self._ty_fails(workspace("allExtras = false\n"), "expected a key that is no setting to fail")
 
     @function
     async def ty_go_test(self) -> None:
-        """Run the ty module's Go unit tests (the settings overrides, engine-free)."""
+        """Run the ty module's Go unit tests (the settings overrides and version gate, engine-free)."""
         await _go_test("ty").sync()
 
     @function
