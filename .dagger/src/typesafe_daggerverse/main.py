@@ -2132,6 +2132,8 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.ty_base_container_at_root)
             tg.start_soon(_in_span, self.ty_fails_on_type_error)
             tg.start_soon(_in_span, self.ty_workspace_settings)
+            tg.start_soon(_in_span, self.ty_fix)
+            tg.start_soon(_in_span, self.ty_fix_fails_on_invalid_config)
             tg.start_soon(_in_span, self.ty_go_test)
 
     def _ty_broken_source(self) -> Directory:
@@ -2192,6 +2194,32 @@ print("LAYER_CACHE_OK")
         except QueryError:
             return
         raise AssertionError("expected a key that is no setting to fail")
+
+    @function
+    async def ty_fix(self) -> None:
+        """`fix` applies ty's fixes and keeps them while an unfixable error remains."""
+        source = self._ty_broken_source().with_new_file(
+            "src/typed/suppressed.py", "value: int = 1  # ty: ignore[invalid-assignment]\n"
+        )
+        fixed = ty(source.as_workspace()).workspaces().get(".").fix()
+        if await fixed.modified_paths() != ["src/typed/suppressed.py"]:
+            raise AssertionError(f"expected only the suppressed file to change, got {await fixed.modified_paths()}")
+        after = await fixed.layer().file("src/typed/suppressed.py").contents()
+        if after != "value: int = 1\n":
+            raise AssertionError(f"expected the unused suppression removed, got {after!r}")
+
+    @function
+    async def ty_fix_fails_on_invalid_config(self) -> None:
+        """`fix` fails when ty can't run, rather than returning no fixes."""
+        pyproject = await _src(self._TY_FIXTURE).file("pyproject.toml").contents()
+        source = _src(self._TY_FIXTURE).with_new_file(
+            "pyproject.toml", f"{pyproject}\n[tool.ty.rules]\nno-such-rule = 1\n"
+        )
+        try:
+            await ty(source.as_workspace()).workspaces().get(".").fix().sync()
+        except QueryError:
+            return
+        raise AssertionError("expected fix to fail on an invalid configuration")
 
     @function
     async def ty_go_test(self) -> None:

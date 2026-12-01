@@ -29,6 +29,7 @@ _check_core(NAME, CORE_DIGEST, _installed_core)
 
 from dagger_clients.core import (  # noqa: E402
     CacheVolume,
+    Changeset,
     Check,
     Container,
     Workspace,
@@ -93,6 +94,20 @@ class TyWorkspace(_Type):
         _args: list[_Arg] = []
         _ctx = self._select("check", _args)
         return Check(_ctx)
+
+    def fix(self) -> Changeset:
+        """
+        Apply the fixes ty has for this workspace's diagnostics (`ty check
+        --fix`).
+
+        ty fixes what it can, such as unused suppression comments, and leaves
+        the
+        rest for `check` to report, so this succeeds while unfixable errors
+        remain.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("fix", _args)
+        return Changeset(_ctx)
 
     async def id(self) -> str:
         """A unique identifier for this TyWorkspace.

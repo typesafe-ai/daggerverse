@@ -220,6 +220,14 @@ type ModuleTypes {
             .withDescription("`check` fails on a type error.")
         )
         .withFunction(
+          function("ty_fix", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`fix` applies ty's fixes and keeps them while an unfixable error remains.")
+        )
+        .withFunction(
+          function("ty_fix_fails_on_invalid_config", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`fix` fails when ty can't run, rather than returning no fixes.")
+        )
+        .withFunction(
           function("ty_go_test", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("Run the ty module's Go unit tests (the settings overrides, engine-free).")
         )

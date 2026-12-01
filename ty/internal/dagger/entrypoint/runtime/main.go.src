@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"dagger.io/dagger/core"
 	"golang.org/x/sync/errgroup"
 
 	"dagger/ty/internal/dagger"
@@ -43,11 +44,11 @@ type TyWorkspace struct {
 	BaseContainer *dagger.Container
 }
 
-// container returns the workspace's environment with its source, at the workspace root.
+// container returns the workspace's environment with its source, and where the workspace root is in it.
 //
 // Every member is installed, so ty resolves the imports of all of them.
 // The uv cache the environment installs from is the uv module's cache volume.
-func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) {
+func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, string, error) {
 	workspace := uv.New(m.Inputs.AsWorkspace(), uv.UvOpts{UvCache: m.UvCache}).Workspace(m.Path)
 	base := m.BaseContainer
 	if base != nil {
@@ -68,7 +69,7 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) 
 	ctr := workspace.Builder(opts).WithDependencies().Container()
 	workdir, err := ctr.Workdir(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	// The build copies each member's files. Add the rest of the workspace's
 	// tree, such as a `ty.toml` at the root of a workspace with no root package.
@@ -76,7 +77,7 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) 
 	if m.Path != "." {
 		root = strings.TrimSuffix(workdir, "/"+m.Path)
 	}
-	return ctr.WithDirectory(root, workspace.Source()), nil
+	return ctr.WithDirectory(root, workspace.Source()), workdir, nil
 }
 
 // failure folds ty's report into the error of a failed exec, which otherwise reads just "exit code N".
@@ -98,12 +99,47 @@ func (m *TyWorkspace) failure(err error) error {
 //
 // +check
 func (m *TyWorkspace) Check(ctx context.Context) error {
-	ctr, err := m.container(ctx)
+	ctr, _, err := m.container(ctx)
 	if err != nil {
 		return err
 	}
 	_, err = ctr.WithExec(append([]string{"ty", "check"}, m.Args...)).Sync(ctx)
 	return m.failure(err)
+}
+
+// Apply the fixes ty has for this workspace's diagnostics (`ty check --fix`).
+//
+// ty fixes what it can, such as unused suppression comments, and leaves the
+// rest for `check` to report, so this succeeds while unfixable errors remain.
+//
+// +generate
+func (m *TyWorkspace) Fix(ctx context.Context) (*dagger.Changeset, error) {
+	ctr, workdir, err := m.container(ctx)
+	if err != nil {
+		return nil, err
+	}
+	fixed := ctr.WithExec(append([]string{"ty", "check", "--fix"}, m.Args...), dagger.ContainerWithExecOpts{Expect: dagger.ReturnTypeAny})
+	// ty exits 1 on the diagnostics it leaves. A higher code is a failed run, such as an invalid configuration.
+	code, err := fixed.ExitCode(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if code > 1 {
+		stderr, err := fixed.Stderr(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("ty failed in %s (exit code %d):\n\n%s", m.Path, code, strings.TrimSpace(stderr))
+	}
+	return m.changes(ctr, fixed, workdir), nil
+}
+
+// changes returns ty's edits to the workspace: both sides come from the same container, so nothing else differs.
+func (m *TyWorkspace) changes(before, after *dagger.Container, workdir string) *dagger.Changeset {
+	at := func(c *dagger.Container) *dagger.Directory {
+		return core.NewDirectory().WithDirectory(m.Path, c.Directory(workdir), dagger.DirectoryWithDirectoryOpts{Exclude: []string{".venv"}})
+	}
+	return at(after).Changes(at(before))
 }
 
 // The uv workspaces ty checks, keyed by root.

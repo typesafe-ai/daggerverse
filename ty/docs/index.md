@@ -48,4 +48,18 @@ To check one workspace, pass its path relative to the workspace root:
 $ dagger check --ty --ty-workspace=services/api
 ```
 
+## Fixing errors
+
+ty can fix some diagnostics itself, such as unused `ty: ignore` comments. The
+`fix` generator runs `ty check --fix` in the same environment `check` uses and
+writes the fixes into your working tree:
+
+```console
+$ dagger generate --ty -y
+```
+
+It applies every fix ty has even while other errors remain, and leaves those
+for `check` to report. Its stale check, `fix/stale`, fails while a fix is left
+to apply.
+
 The Dagger docs explain [how to select collection items](https://docs.dagger.io/using/checking/#select-collection-items).
