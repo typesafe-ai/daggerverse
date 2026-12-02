@@ -883,11 +883,11 @@ def pyproject(ws: Workspace, *, exclude: list[str] | None = None, workspace_mark
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
         raise _type_error("pyproject", "exclude", exclude, "list[str] | None")
     if not (workspace_markers is None or (isinstance(workspace_markers, list) and all(isinstance(_v0, str) for _v0 in workspace_markers))):
-        raise _type_error("pyproject", "workspace_markers", workspace_markers, "list[str]")
+        raise _type_error("pyproject", "workspace_markers", workspace_markers, "list[str] | None")
     _args = [
         _Arg("ws", ws),
         _Arg("exclude", exclude, None),
-        _Arg("workspaceMarkers", ['uv.lock', 'pylock.toml'] if workspace_markers is None else workspace_markers, ['uv.lock', 'pylock.toml']),
+        _Arg("workspaceMarkers", workspace_markers, None),
     ]
     return _client_root(Pyproject, _TARGET, "pyproject", _args, session=session)
 

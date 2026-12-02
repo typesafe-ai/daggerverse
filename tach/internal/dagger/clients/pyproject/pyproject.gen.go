@@ -17,7 +17,7 @@ import (
 // this load one project's files instead of the whole repository.
 //
 // Learn more in the [docs](https://daggerverse.docs.typesafe.ai/pyproject/).
-type Pyproject struct { // pyproject (../../main.go:224:6)
+type Pyproject struct { // pyproject (../../:0:0)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -99,7 +99,7 @@ func (r *Pyproject) UnmarshalJSON(bs []byte) error {
 // `exclude`, `filesInclude` and `filesExclude`) and `workspaces` (each with
 // `path`, `members`, `localDependencies`, `include`, `exclude`,
 // `manifestInclude` and `manifestExclude`), named as the fields they copy.
-func (r *Pyproject) Layout(ctx context.Context) (string, error) { // pyproject (../../main.go:414:1)
+func (r *Pyproject) Layout(ctx context.Context) (string, error) { // pyproject (../../:0:0)
 	if r.layout != nil {
 		return *r.layout, nil
 	}
@@ -115,7 +115,7 @@ func (r *Pyproject) Layout(ctx context.Context) (string, error) { // pyproject (
 //
 // Listing a collection gets each item with its own call; use this to read
 // every project at once.
-func (r *Pyproject) ProjectList(ctx context.Context) ([]PyprojectProject, error) { // pyproject (../../main.go:370:1)
+func (r *Pyproject) ProjectList(ctx context.Context) ([]PyprojectProject, error) { // pyproject (../../:0:0)
 	q := r.query.Select("projectList")
 
 	q = q.Select("id")
@@ -148,7 +148,7 @@ func (r *Pyproject) ProjectList(ctx context.Context) ([]PyprojectProject, error)
 }
 
 // Every Python project in the workspace, less those matching `exclude`.
-func (r *Pyproject) Projects() *PyprojectProjects { // pyproject (../../main.go:349:1)
+func (r *Pyproject) Projects() *PyprojectProjects { // pyproject (../../:0:0)
 	q := r.query.Select("projects")
 
 	return &PyprojectProjects{
@@ -161,7 +161,7 @@ func (r *Pyproject) Projects() *PyprojectProjects { // pyproject (../../main.go:
 //
 // Listing a collection gets each item with its own call; use this to read
 // every workspace at once.
-func (r *Pyproject) WorkspaceList(ctx context.Context) ([]PyprojectWorkspace, error) { // pyproject (../../main.go:378:1)
+func (r *Pyproject) WorkspaceList(ctx context.Context) ([]PyprojectWorkspace, error) { // pyproject (../../:0:0)
 	q := r.query.Select("workspaceList")
 
 	q = q.Select("id")
@@ -194,7 +194,7 @@ func (r *Pyproject) WorkspaceList(ctx context.Context) ([]PyprojectWorkspace, er
 }
 
 // Every workspace in the workspace, less those matching `exclude`.
-func (r *Pyproject) Workspaces() *PyprojectWorkspaces { // pyproject (../../main.go:358:1)
+func (r *Pyproject) Workspaces() *PyprojectWorkspaces { // pyproject (../../:0:0)
 	q := r.query.Select("workspaces")
 
 	return &PyprojectWorkspaces{
@@ -213,7 +213,7 @@ func (r *Pyproject) AsNode() Node {
 //
 // Every file belongs to the deepest project containing it, so a project's own
 // files stop at the projects nested inside it (`nested`).
-type PyprojectProject struct { // pyproject (../../main.go:19:6)
+type PyprojectProject struct { // pyproject (../../:0:0)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -237,7 +237,7 @@ func (r *PyprojectProject) WithGraphQLQuery(q *querybuilder.Selection) *Pyprojec
 }
 
 // Glob patterns `source` leaves out: caches, virtualenvs, build output and unrelated nested projects.
-func (r *PyprojectProject) Exclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:35:2)
+func (r *PyprojectProject) Exclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("exclude")
 
 	var response []string
@@ -251,14 +251,14 @@ func (r *PyprojectProject) Exclude(ctx context.Context) ([]string, error) { // p
 // Its tree less the projects nested in it, caches, virtualenvs, build
 // output and gitignored files. This is what a tool that works on one
 // project's own code, such as a linter, should see.
-func (r *PyprojectProject) Files() *Directory { // pyproject (../../main.go:90:1)
+func (r *PyprojectProject) Files() *Directory { // pyproject (../../:0:0)
 	q := r.query.Select("files")
 
 	return new(Directory).WithGraphQLQuery(q)
 }
 
 // Glob patterns `files` leaves out: caches, virtualenvs, build output and the projects nested inside.
-func (r *PyprojectProject) FilesExclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:39:2)
+func (r *PyprojectProject) FilesExclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("filesExclude")
 
 	var response []string
@@ -268,7 +268,7 @@ func (r *PyprojectProject) FilesExclude(ctx context.Context) ([]string, error) {
 }
 
 // Glob patterns of what `files` loads: the project's tree.
-func (r *PyprojectProject) FilesInclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:37:2)
+func (r *PyprojectProject) FilesInclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("filesInclude")
 
 	var response []string
@@ -278,7 +278,7 @@ func (r *PyprojectProject) FilesInclude(ctx context.Context) ([]string, error) {
 }
 
 // Whether Dagger generated this project (`[tool.dagger] generated`), such as a module's `sdk/` or `clients/*`.
-func (r *PyprojectProject) Generated(ctx context.Context) (bool, error) { // pyproject (../../main.go:25:2)
+func (r *PyprojectProject) Generated(ctx context.Context) (bool, error) { // pyproject (../../:0:0)
 	if r.generated != nil {
 		return *r.generated, nil
 	}
@@ -346,7 +346,7 @@ func (r *PyprojectProject) UnmarshalJSON(bs []byte) error {
 }
 
 // Glob patterns of what `source` loads: the project and its local dependencies.
-func (r *PyprojectProject) Include(ctx context.Context) ([]string, error) { // pyproject (../../main.go:33:2)
+func (r *PyprojectProject) Include(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("include")
 
 	var response []string
@@ -356,7 +356,7 @@ func (r *PyprojectProject) Include(ctx context.Context) ([]string, error) { // p
 }
 
 // Roots of the projects this one depends on through `[tool.uv.sources]` (path and workspace sources, transitively), wherever they live.
-func (r *PyprojectProject) LocalDependencies(ctx context.Context) ([]string, error) { // pyproject (../../main.go:31:2)
+func (r *PyprojectProject) LocalDependencies(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("localDependencies")
 
 	var response []string
@@ -366,7 +366,7 @@ func (r *PyprojectProject) LocalDependencies(ctx context.Context) ([]string, err
 }
 
 // `[project].name`, or null for a project without one.
-func (r *PyprojectProject) Name(ctx context.Context) (string, error) { // pyproject (../../main.go:23:2)
+func (r *PyprojectProject) Name(ctx context.Context) (string, error) { // pyproject (../../:0:0)
 	if r.name != nil {
 		return *r.name, nil
 	}
@@ -379,7 +379,7 @@ func (r *PyprojectProject) Name(ctx context.Context) (string, error) { // pyproj
 }
 
 // Roots of the topmost projects nested inside this one, whose files are their own.
-func (r *PyprojectProject) Nested(ctx context.Context) ([]string, error) { // pyproject (../../main.go:29:2)
+func (r *PyprojectProject) Nested(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("nested")
 
 	var response []string
@@ -389,7 +389,7 @@ func (r *PyprojectProject) Nested(ctx context.Context) ([]string, error) { // py
 }
 
 // Project root, relative to the workspace root. `.` for the root.
-func (r *PyprojectProject) Path(ctx context.Context) (string, error) { // pyproject (../../main.go:21:2)
+func (r *PyprojectProject) Path(ctx context.Context) (string, error) { // pyproject (../../:0:0)
 	if r.path != nil {
 		return *r.path, nil
 	}
@@ -402,7 +402,7 @@ func (r *PyprojectProject) Path(ctx context.Context) (string, error) { // pyproj
 }
 
 // This project's `pyproject.toml`.
-func (r *PyprojectProject) Pyproject() *File { // pyproject (../../main.go:81:1)
+func (r *PyprojectProject) Pyproject() *File { // pyproject (../../:0:0)
 	q := r.query.Select("pyproject")
 
 	return new(File).WithGraphQLQuery(q)
@@ -415,14 +415,14 @@ func (r *PyprojectProject) Pyproject() *File { // pyproject (../../main.go:81:1)
 // workspace root. Projects nested inside those trees that none of them
 // needs are left out, as are caches, virtualenvs, build output and
 // gitignored files.
-func (r *PyprojectProject) Source() *Directory { // pyproject (../../main.go:101:1)
+func (r *PyprojectProject) Source() *Directory { // pyproject (../../:0:0)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
 }
 
 // Root of the workspace that installs this project as a member, or null when none does.
-func (r *PyprojectProject) Workspace(ctx context.Context) (string, error) { // pyproject (../../main.go:27:2)
+func (r *PyprojectProject) Workspace(ctx context.Context) (string, error) { // pyproject (../../:0:0)
 	if r.workspace != nil {
 		return *r.workspace, nil
 	}
@@ -441,7 +441,7 @@ func (r *PyprojectProject) AsNode() Node {
 }
 
 // Python projects, keyed by root.
-type PyprojectProjects struct { // pyproject (../../main.go:108:6)
+type PyprojectProjects struct { // pyproject (../../:0:0)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -469,7 +469,7 @@ func (r *PyprojectProjects) WithGraphQLQuery(q *querybuilder.Selection) *Pyproje
 }
 
 // The project rooted at `path`.
-func (r *PyprojectProjects) Get(key string) *PyprojectProject { // pyproject (../../main.go:119:1)
+func (r *PyprojectProjects) Get(key string) *PyprojectProject { // pyproject (../../:0:0)
 	q := r.query.Select("get")
 	q = q.Arg("key", key)
 
@@ -600,7 +600,7 @@ func (r *PyprojectProjects) AsNode() Node {
 // dependencies. A uv workspace's members are the projects its
 // `[tool.uv.workspace]` selects; any other workspace has its root project
 // alone, or none for a bare lockfile.
-type PyprojectWorkspace struct { // pyproject (../../main.go:137:6)
+type PyprojectWorkspace struct { // pyproject (../../:0:0)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -621,7 +621,7 @@ func (r *PyprojectWorkspace) WithGraphQLQuery(q *querybuilder.Selection) *Pyproj
 }
 
 // Glob patterns `source` leaves out: caches, virtualenvs, build output and unrelated nested projects.
-func (r *PyprojectWorkspace) Exclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:151:2)
+func (r *PyprojectWorkspace) Exclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("exclude")
 
 	var response []string
@@ -686,7 +686,7 @@ func (r *PyprojectWorkspace) UnmarshalJSON(bs []byte) error {
 }
 
 // Glob patterns of what `source` loads: every member and their local dependencies.
-func (r *PyprojectWorkspace) Include(ctx context.Context) ([]string, error) { // pyproject (../../main.go:149:2)
+func (r *PyprojectWorkspace) Include(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("include")
 
 	var response []string
@@ -696,7 +696,7 @@ func (r *PyprojectWorkspace) Include(ctx context.Context) ([]string, error) { //
 }
 
 // Roots of the projects the members depend on through path sources, outside the membership.
-func (r *PyprojectWorkspace) LocalDependencies(ctx context.Context) ([]string, error) { // pyproject (../../main.go:145:2)
+func (r *PyprojectWorkspace) LocalDependencies(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("localDependencies")
 
 	var response []string
@@ -706,7 +706,7 @@ func (r *PyprojectWorkspace) LocalDependencies(ctx context.Context) ([]string, e
 }
 
 // Workspace markers found at the root, e.g. `uv.lock`.
-func (r *PyprojectWorkspace) Lockfiles(ctx context.Context) ([]string, error) { // pyproject (../../main.go:141:2)
+func (r *PyprojectWorkspace) Lockfiles(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("lockfiles")
 
 	var response []string
@@ -716,7 +716,7 @@ func (r *PyprojectWorkspace) Lockfiles(ctx context.Context) ([]string, error) { 
 }
 
 // Glob patterns `manifests` leaves out.
-func (r *PyprojectWorkspace) ManifestExclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:155:2)
+func (r *PyprojectWorkspace) ManifestExclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("manifestExclude")
 
 	var response []string
@@ -726,7 +726,7 @@ func (r *PyprojectWorkspace) ManifestExclude(ctx context.Context) ([]string, err
 }
 
 // Glob patterns of what `manifests` loads: lockfiles, `uv.toml`, `pyproject.toml` and `.python-version`.
-func (r *PyprojectWorkspace) ManifestInclude(ctx context.Context) ([]string, error) { // pyproject (../../main.go:153:2)
+func (r *PyprojectWorkspace) ManifestInclude(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("manifestInclude")
 
 	var response []string
@@ -741,14 +741,14 @@ func (r *PyprojectWorkspace) ManifestInclude(ctx context.Context) ([]string, err
 // dependency's `pyproject.toml` and `.python-version`, at their
 // workspace-root-relative paths. A source edit changes none of them, so
 // a dependency layer built from this stays cached across source edits.
-func (r *PyprojectWorkspace) Manifests() *Directory { // pyproject (../../main.go:186:1)
+func (r *PyprojectWorkspace) Manifests() *Directory { // pyproject (../../:0:0)
 	q := r.query.Select("manifests")
 
 	return new(Directory).WithGraphQLQuery(q)
 }
 
 // Roots of the member projects, the root project first.
-func (r *PyprojectWorkspace) Members(ctx context.Context) ([]string, error) { // pyproject (../../main.go:143:2)
+func (r *PyprojectWorkspace) Members(ctx context.Context) ([]string, error) { // pyproject (../../:0:0)
 	q := r.query.Select("members")
 
 	var response []string
@@ -758,7 +758,7 @@ func (r *PyprojectWorkspace) Members(ctx context.Context) ([]string, error) { //
 }
 
 // Workspace root, relative to the workspace root. `.` for the root.
-func (r *PyprojectWorkspace) Path(ctx context.Context) (string, error) { // pyproject (../../main.go:139:2)
+func (r *PyprojectWorkspace) Path(ctx context.Context) (string, error) { // pyproject (../../:0:0)
 	if r.path != nil {
 		return *r.path, nil
 	}
@@ -771,7 +771,7 @@ func (r *PyprojectWorkspace) Path(ctx context.Context) (string, error) { // pypr
 }
 
 // This workspace's member projects.
-func (r *PyprojectWorkspace) Projects() *PyprojectProjects { // pyproject (../../main.go:166:1)
+func (r *PyprojectWorkspace) Projects() *PyprojectProjects { // pyproject (../../:0:0)
 	q := r.query.Select("projects")
 
 	return &PyprojectProjects{
@@ -786,7 +786,7 @@ func (r *PyprojectWorkspace) Projects() *PyprojectProjects { // pyproject (../..
 // they live. Projects nested inside those trees that none of them needs
 // are left out, as are caches, virtualenvs, build output and gitignored
 // files.
-func (r *PyprojectWorkspace) Source() *Directory { // pyproject (../../main.go:176:1)
+func (r *PyprojectWorkspace) Source() *Directory { // pyproject (../../:0:0)
 	q := r.query.Select("source")
 
 	return new(Directory).WithGraphQLQuery(q)
@@ -799,7 +799,7 @@ func (r *PyprojectWorkspace) AsNode() Node {
 }
 
 // Python workspaces, keyed by root.
-type PyprojectWorkspaces struct { // pyproject (../../main.go:193:6)
+type PyprojectWorkspaces struct { // pyproject (../../:0:0)
 	query *querybuilder.Selection
 	// refetchID is set when this object is built through a field marked
 	// @reevaluate: it fetches its ID on every use, so each use evaluates that
@@ -827,7 +827,7 @@ func (r *PyprojectWorkspaces) WithGraphQLQuery(q *querybuilder.Selection) *Pypro
 }
 
 // The workspace rooted at `path`.
-func (r *PyprojectWorkspaces) Get(key string) *PyprojectWorkspace { // pyproject (../../main.go:204:1)
+func (r *PyprojectWorkspaces) Get(key string) *PyprojectWorkspace { // pyproject (../../:0:0)
 	q := r.query.Select("get")
 	q = q.Arg("key", key)
 
@@ -957,13 +957,11 @@ type PyprojectOpts struct {
 	//
 	// Glob patterns of project and workspace roots to leave out, e.g. `**/tests/_packages/**`. Excluded projects still bound the projects around them and still count as dependencies.
 	//
-	Exclude []string // pyproject (../../main.go:245:2)
+	Exclude []string // pyproject (../../:0:0)
 	//
 	// File names that make a directory a workspace, e.g. `pylock.prod.toml` for a named PEP 751 lock.
 	//
-	//
-	// Default: ["uv.lock","pylock.toml"]
-	WorkspaceMarkers []string // pyproject (../../main.go:248:2)
+	WorkspaceMarkers []string // pyproject (../../:0:0)
 }
 
 // Discovers the Python projects and workspaces in a Dagger workspace.
@@ -974,7 +972,7 @@ type PyprojectOpts struct {
 // this load one project's files instead of the whole repository.
 //
 // Learn more in the [docs](https://daggerverse.docs.typesafe.ai/pyproject/).
-func (r *Query) Pyproject(ws *Workspace, opts ...PyprojectOpts) *Pyproject { // pyproject (../../main.go:239:1)
+func (r *Query) Pyproject(ws *Workspace, opts ...PyprojectOpts) *Pyproject { // pyproject (../../:0:0)
 	assertNotNil("ws", ws)
 	q := r.query.Select("pyproject")
 	for i := len(opts) - 1; i >= 0; i-- {

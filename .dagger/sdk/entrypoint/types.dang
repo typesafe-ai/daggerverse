@@ -99,12 +99,32 @@ type ModuleTypes {
             .withCheck
         )
         .withFunction(
+          function("pyproject_ancestor_manifests", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A workspace's manifests hold the `pyproject.toml` of every project above it, which uv reads.")
+        )
+        .withFunction(
+          function("pyproject_dependency_resolution", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Path sources resolve transitively, through cycles, by normalized name, and only for declared packages.")
+        )
+        .withFunction(
           function("pyproject_discovers_projects_and_workspaces", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("Every pyproject.toml is a project and every uv.lock a workspace, less `exclude`.")
         )
         .withFunction(
-          function("pyproject_go_test", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
-            .withDescription("Run the pyproject module's Go unit tests (the discovery logic, engine-free).")
+          function("pyproject_invalid_manifest", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A malformed `pyproject.toml` fails discovery naming its file, unless excluded and needed by none.")
+        )
+        .withFunction(
+          function("pyproject_layout", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`layout` copies every project's and workspace's path and patterns, named as their fields.")
+        )
+        .withFunction(
+          function("pyproject_manifest_parsing", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`[tool.uv.sources]` and the declared dependencies read as uv reads them.")
+        )
+        .withFunction(
+          function("pyproject_nested_workspaces", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A project belongs to the deepest workspace that has it as a member; a root's markers sort by name.")
         )
         .withFunction(
           function("pyproject_project_files", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
@@ -119,12 +139,32 @@ type ModuleTypes {
             .withDescription("A gitignored copy of the repository (e.g. an agent worktree) adds no projects or workspaces.\n\n`Workspace.find_roots` walks gitignored directories, so discovery has to\nfilter what it finds through the `.gitignore` files itself.")
         )
         .withFunction(
+          function("pyproject_standalone_project", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A project with its own lockfile is its workspace's only member, and loads only its own tree.")
+        )
+        .withFunction(
+          function("pyproject_unrelated_nested", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A root project's source leaves out the projects nested in it that it doesn't need.")
+        )
+        .withFunction(
+          function("pyproject_uv_workspace_members", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`[tool.uv.workspace]` members and exclude select the members; the rest stay out of the source.")
+        )
+        .withFunction(
           function("pyproject_workspace_markers", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("`workspace_markers` decides which files make a directory a workspace.")
         )
         .withFunction(
           function("pyproject_workspace_source_and_manifests", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("A workspace's source leaves out unrelated nested projects; its manifests hold only resolver inputs.")
+        )
+        .withFunction(
+          function("pyproject_workspace_sources", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Workspace sources name members by normalized name; members inherit the root's sources, overridden by their own.")
+        )
+        .withFunction(
+          function("pyproject_workspace_without_uv_table", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A workspace with no `[tool.uv.workspace]` has its root project alone; a bare lockfile has none.")
         )
         .withFunction(
           function("pyrefly_base_container_at_root", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

@@ -1,5 +1,6 @@
 """Checks for typesafe-ai daggerverse modules."""
 
+import json
 import posixpath
 import tomllib
 from collections.abc import Awaitable, Callable
@@ -12,7 +13,7 @@ from dagger.telemetry import get_tracer
 from dagger_clients.core import Changeset, Check, Container, Directory, ReturnType, Secret, Service, Workspace, core
 from dagger_clients.deptry import deptry
 from dagger_clients.github import github
-from dagger_clients.pyproject import pyproject
+from dagger_clients.pyproject import Pyproject, pyproject
 from dagger_clients.pyrefly import PyreflyWorkspace, pyrefly
 from dagger_clients.ruff import ruff
 from dagger_clients.setuptools_package_dir import setuptools_package_dir
@@ -1517,18 +1518,23 @@ print("LAYER_CACHE_OK")
     async def all_pyproject(self) -> None:
         """Run all checks for the `pyproject` module in parallel."""
         async with anyio.create_task_group() as tg:
-            tg.start_soon(_in_span, self.pyproject_go_test)
             tg.start_soon(_in_span, self.pyproject_discovers_projects_and_workspaces)
             tg.start_soon(_in_span, self.pyproject_workspace_markers)
             tg.start_soon(_in_span, self.pyproject_respects_gitignore)
             tg.start_soon(_in_span, self.pyproject_project_source)
             tg.start_soon(_in_span, self.pyproject_project_files)
             tg.start_soon(_in_span, self.pyproject_workspace_source_and_manifests)
-
-    @function
-    async def pyproject_go_test(self) -> None:
-        """Run the pyproject module's Go unit tests (the discovery logic, engine-free)."""
-        await _go_test("pyproject").sync()
+            tg.start_soon(_in_span, self.pyproject_manifest_parsing)
+            tg.start_soon(_in_span, self.pyproject_invalid_manifest)
+            tg.start_soon(_in_span, self.pyproject_standalone_project)
+            tg.start_soon(_in_span, self.pyproject_ancestor_manifests)
+            tg.start_soon(_in_span, self.pyproject_uv_workspace_members)
+            tg.start_soon(_in_span, self.pyproject_workspace_without_uv_table)
+            tg.start_soon(_in_span, self.pyproject_dependency_resolution)
+            tg.start_soon(_in_span, self.pyproject_workspace_sources)
+            tg.start_soon(_in_span, self.pyproject_unrelated_nested)
+            tg.start_soon(_in_span, self.pyproject_nested_workspaces)
+            tg.start_soon(_in_span, self.pyproject_layout)
 
     @function
     async def pyproject_discovers_projects_and_workspaces(self) -> None:
@@ -1634,6 +1640,372 @@ print("LAYER_CACHE_OK")
                 "pyproject.toml",
                 "uv.lock",
                 "vendor/shared/pyproject.toml",
+            ],
+        )
+
+    # The discovery rules, each on a tree built for it. Paths are workspace-root-relative.
+
+    @staticmethod
+    def _pyproject_manifest(name: str, extra: str = "", *dependencies: str) -> str:
+        """A `pyproject.toml` for project `name` declaring `dependencies`, with `extra` appended."""
+        quoted = ", ".join(f'"{dependency}"' for dependency in dependencies)
+        return f'[project]\nname = "{name}"\nversion = "0"\ndependencies = [{quoted}]\n{extra}'
+
+    @classmethod
+    def _pyproject_uv_workspace(
+        cls, name: str, members: list[str], exclude: list[str] | None = None, extra: str = ""
+    ) -> str:
+        """A uv workspace root's `pyproject.toml`."""
+        table = f"\n[tool.uv.workspace]\nmembers = {members!r}\n".replace("'", '"')
+        if exclude:
+            table += f"exclude = {exclude!r}\n".replace("'", '"')
+        return cls._pyproject_manifest(name) + table + extra
+
+    @staticmethod
+    def _pyproject_of(files: dict[str, str], **kwargs: Any) -> Pyproject:
+        """The `pyproject` module over a workspace holding `files` (path: contents)."""
+        tree = core().directory()
+        for path, contents in files.items():
+            tree = tree.with_new_file(path, contents)
+        return pyproject(tree.as_workspace(), **kwargs)
+
+    @function
+    async def pyproject_manifest_parsing(self) -> None:
+        """`[tool.uv.sources]` and the declared dependencies read as uv reads them."""
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                # Source keys normalize, and a path resolves against the declaring project.
+                "apps/web/pyproject.toml": m(
+                    "web", '[tool.uv.sources]\nMy_Lib = { path = "../../libs/my-lib" }\n', "my.lib"
+                ),
+                "libs/my-lib/pyproject.toml": m("my-lib"),
+                # A marker-split source keeps each alternative's path.
+                "split/pyproject.toml": m(
+                    "split",
+                    "[tool.uv.sources]\n"
+                    'torch = [{ path = "wheels/a.whl", marker = "sys_platform == \'linux\'" }, { index = "pytorch" }]\n',
+                    "torch",
+                ),
+                # A dotted key under `[tool.uv]` is a source too.
+                "dotted/pyproject.toml": m("dotted", '[tool.uv]\nsources.lib = { path = "lib" }\n', "lib"),
+                "dotted/lib/pyproject.toml": m("lib"),
+                # Extras, dependency groups (not their `include-group` entries) and legacy dev-dependencies declare too.
+                "declared/pyproject.toml": m(
+                    "declared",
+                    "[project.optional-dependencies]\nviz = [\"Tabulate>=0.9; python_version>'3'\"]\n"
+                    '[dependency-groups]\ndev = ["pytest", { include-group = "lint" }]\nlint = ["ruff[all]"]\n'
+                    '[tool.uv]\ndev-dependencies = ["mypy==1.0"]\n'
+                    "[tool.uv.sources]\n"
+                    + "".join(
+                        f'{name} = {{ path = "libs/{name}" }}\n'
+                        for name in ["my-lib", "tabulate", "pytest", "ruff", "mypy", "lint"]
+                    ),
+                    "My_Lib @ file:///x",
+                ),
+                **{
+                    f"declared/libs/{name}/pyproject.toml": m(name)
+                    for name in ["my-lib", "tabulate", "pytest", "ruff", "mypy", "lint"]
+                },
+                "generated/pyproject.toml": m("generated", '[tool.dagger]\ngenerated = "core"\n'),
+                "other-tool/pyproject.toml": m("other-tool", "[tool.dagger]\nother = 1\n"),
+            }
+        )
+        projects = found.projects()
+        self._assert_equal(await projects.get("apps/web").local_dependencies(), ["libs/my-lib"])
+        self._assert_equal(
+            await projects.get("split").include(), ["split", "split/**", "split/wheels/a.whl", "split/wheels/a.whl/**"]
+        )
+        self._assert_equal(await projects.get("dotted").local_dependencies(), ["dotted/lib"])
+        self._assert_equal(
+            await projects.get("declared").local_dependencies(),
+            [f"declared/libs/{name}" for name in ["my-lib", "mypy", "pytest", "ruff", "tabulate"]],
+        )
+        self._assert_equal(await projects.get("generated").generated(), True)
+        self._assert_equal(await projects.get("other-tool").generated(), False)
+        self._assert_equal(await projects.get("apps/web").generated(), False)
+
+    @function
+    async def pyproject_invalid_manifest(self) -> None:
+        """A malformed `pyproject.toml` fails discovery naming its file, unless excluded and needed by none."""
+        files = {
+            "good/pyproject.toml": self._pyproject_manifest("good"),
+            "good/uv.lock": "",
+            "bad/pyproject.toml": "[project\n",
+        }
+        self._assert_equal(await self._pyproject_of(files, exclude=["bad"]).projects().get("good").name(), "good")
+        try:
+            await self._pyproject_of(files).projects().keys()
+        except QueryError as exc:
+            if "bad/pyproject.toml" not in str(exc):
+                raise AssertionError(f"expected the error to name bad/pyproject.toml, got: {exc}") from exc
+            return
+        raise AssertionError("expected a malformed pyproject.toml to fail discovery")
+
+    @function
+    async def pyproject_standalone_project(self) -> None:
+        """A project with its own lockfile is its workspace's only member, and loads only its own tree."""
+        found = self._pyproject_of({"app/pyproject.toml": self._pyproject_manifest("app"), "app/uv.lock": ""})
+        app = found.projects().get("app")
+        workspace = found.workspaces().get("app")
+        self._assert_equal(await app.workspace(), "app")
+        self._assert_equal(await app.local_dependencies(), [])
+        self._assert_equal(await app.include(), ["app", "app/**"])
+        self._assert_equal(await app.exclude(), await workspace.manifest_exclude())
+        self._assert_equal(await workspace.members(), ["app"])
+        self._assert_equal(
+            await workspace.manifest_include(),
+            ["app/uv.lock", "app/uv.toml", "app/pyproject.toml", "app/.python-version"],
+        )
+
+    @function
+    async def pyproject_ancestor_manifests(self) -> None:
+        """A workspace's manifests hold the `pyproject.toml` of every project above it, which uv reads."""
+        found = self._pyproject_of(
+            {
+                "parent/pyproject.toml": self._pyproject_manifest("parent"),
+                "parent/app/pyproject.toml": self._pyproject_manifest("app"),
+                "parent/app/uv.lock": "",
+            }
+        )
+        self._assert_equal(
+            await found.workspaces().get("parent/app").manifest_include(),
+            [
+                "parent/app/uv.lock",
+                "parent/app/uv.toml",
+                "parent/app/pyproject.toml",
+                "parent/app/.python-version",
+                "parent/pyproject.toml",
+                "parent/.python-version",
+            ],
+        )
+
+    @function
+    async def pyproject_uv_workspace_members(self) -> None:
+        """`[tool.uv.workspace]` members and exclude select the members; the rest stay out of the source."""
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                "ws/pyproject.toml": self._pyproject_uv_workspace(
+                    "root", ["packages/*", "./tools/cli/"], ["packages/skip"]
+                ),
+                "ws/uv.lock": "",
+                "ws/packages/a/pyproject.toml": m("a"),
+                "ws/packages/skip/pyproject.toml": m("skip"),
+                "ws/packages/a/nested/pyproject.toml": m("nested"),
+                "ws/tools/cli/pyproject.toml": m("cli"),
+                "ws/tools/other/pyproject.toml": m("other"),
+            }
+        )
+        workspace = found.workspaces().get("ws")
+        self._assert_equal(await workspace.members(), ["ws", "ws/packages/a", "ws/tools/cli"])
+        projects = found.projects()
+        self._assert_equal(await projects.get("ws/packages/a").workspace(), "ws")
+        self._assert_equal(await projects.get("ws/packages/skip").workspace(), None)
+        self._assert_equal(await projects.get("ws/tools/other").workspace(), None)
+        exclude = await workspace.exclude()
+        self._assert_equal(
+            exclude[len(await workspace.manifest_exclude()) :],
+            [
+                "ws/packages/a/nested",
+                "ws/packages/a/nested/**",
+                "ws/packages/skip",
+                "ws/packages/skip/**",
+                "ws/tools/other",
+                "ws/tools/other/**",
+            ],
+        )
+
+    @function
+    async def pyproject_workspace_without_uv_table(self) -> None:
+        """A workspace with no `[tool.uv.workspace]` has its root project alone; a bare lockfile has none."""
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                "pyproject.toml": m("root"),
+                "pylock.toml": "",
+                "sub/pyproject.toml": m("sub"),
+                "locks/pylock.toml": "",
+            }
+        )
+        root = found.workspaces().get(".")
+        self._assert_equal(await root.members(), ["."])
+        self._assert_equal(await root.lockfiles(), ["pylock.toml"])
+        self._assert_equal((await root.manifest_include())[0], "pylock.toml")
+        self._assert_equal(await found.projects().get("sub").workspace(), None)
+        locks = found.workspaces().get("locks")
+        self._assert_equal(await locks.members(), [])
+        self._assert_equal(await locks.include(), ["locks", "locks/**"])
+
+    @function
+    async def pyproject_dependency_resolution(self) -> None:
+        """Path sources resolve transitively, through cycles, by normalized name, and only for declared packages."""
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                # A path source outside the workspace root still loads.
+                "nested/app/pyproject.toml": m(
+                    "app", '[tool.uv.sources]\nlib = { path = "../my-lib", editable = true }\n', "lib"
+                ),
+                "nested/app/uv.lock": "",
+                "nested/my-lib/pyproject.toml": m("lib"),
+                # Transitive, and cyclic.
+                "chain/app/pyproject.toml": m("app", '[tool.uv.sources]\nb = { path = "../b" }\n', "b"),
+                "chain/b/pyproject.toml": m("b", '[tool.uv.sources]\nc = { path = "../c" }\n', "c"),
+                "chain/c/pyproject.toml": m("c"),
+                "cycle/a/pyproject.toml": m("a", '[tool.uv.sources]\nb = { path = "../b" }\n', "b"),
+                "cycle/b/pyproject.toml": m("b", '[tool.uv.sources]\na = { path = "../a" }\n', "a"),
+                # Missing and escaping sources: a missing path stays in, one above the root is left out.
+                "missing/sub/pyproject.toml": m(
+                    "sub",
+                    "[tool.uv.sources]\n"
+                    'gone = { path = "../gone/pkg" }\n'
+                    'outside = { path = "../../../outside" }\n'
+                    'wheel = { path = "../wheels/w.whl" }\n',
+                    "gone",
+                    "outside",
+                    "wheel",
+                ),
+                "missing/sub/uv.lock": "",
+            }
+        )
+        projects = found.projects()
+        app = projects.get("nested/app")
+        self._assert_equal(await app.local_dependencies(), ["nested/my-lib"])
+        self._assert_equal(await app.include(), ["nested/app", "nested/app/**", "nested/my-lib", "nested/my-lib/**"])
+        nested = found.workspaces().get("nested/app")
+        self._assert_equal(await nested.local_dependencies(), ["nested/my-lib"])
+        if "nested/my-lib/pyproject.toml" not in await nested.manifest_include():
+            raise AssertionError("expected the path dependency's pyproject.toml in the manifests")
+        self._assert_equal(await projects.get("nested/my-lib").workspace(), None)
+        self._assert_equal(await projects.get("chain/app").local_dependencies(), ["chain/b", "chain/c"])
+        self._assert_equal(await projects.get("cycle/a").local_dependencies(), ["cycle/b"])
+        sub = projects.get("missing/sub")
+        self._assert_equal(await sub.local_dependencies(), [])
+        self._assert_equal(
+            await sub.include(),
+            [
+                "missing/sub",
+                "missing/sub/**",
+                "missing/gone/pkg",
+                "missing/gone/pkg/**",
+                "missing/wheels/w.whl",
+                "missing/wheels/w.whl/**",
+            ],
+        )
+        if "missing/wheels/w.whl" not in await found.workspaces().get("missing/sub").manifest_include():
+            raise AssertionError("expected the wheel, no project, whole in the manifests")
+
+    @function
+    async def pyproject_workspace_sources(self) -> None:
+        """Workspace sources name members by normalized name; members inherit the root's sources, overridden by their own."""
+        m = self._pyproject_manifest
+        uv_workspace = self._pyproject_uv_workspace
+        found = self._pyproject_of(
+            {
+                # Sources for packages a project doesn't declare are ignored.
+                "pyproject.toml": uv_workspace(
+                    "root",
+                    ["libs/*", "apps/*"],
+                    extra='[tool.uv.sources]\na = { workspace = true }\nb = { workspace = true }\nmy-lib = { workspace = true }\nshared = { path = "vendor/a" }\n',
+                ),
+                "uv.lock": "",
+                "libs/a/pyproject.toml": m("a", "", "b"),
+                "libs/b/pyproject.toml": m("b"),
+                "libs/my_lib/pyproject.toml": m("My.Lib"),
+                "apps/web/pyproject.toml": m("web", "", "my-lib", "shared"),
+                "apps/api/pyproject.toml": m(
+                    "api", '[tool.uv.sources]\nshared = { path = "../../vendor/b" }\n', "shared"
+                ),
+                "vendor/a/pyproject.toml": m("vendor-a"),
+                "vendor/b/pyproject.toml": m("vendor-b"),
+                "tool/pyproject.toml": m("tool", '[tool.uv.sources]\na = { path = "../libs/a" }\n', "a"),
+                "tool/uv.lock": "",
+            }
+        )
+        projects = found.projects()
+        self._assert_equal(await projects.get("libs/a").local_dependencies(), ["libs/b"])
+        self._assert_equal(await projects.get("libs/b").local_dependencies(), [])
+        self._assert_equal(await projects.get("tool").local_dependencies(), ["libs/a", "libs/b"])
+        web = projects.get("apps/web")
+        self._assert_equal(await web.local_dependencies(), ["libs/my_lib", "vendor/a"])
+        self._assert_equal(
+            await web.include(), ["apps/web", "apps/web/**", "libs/my_lib", "libs/my_lib/**", "vendor/a", "vendor/a/**"]
+        )
+        self._assert_equal(await projects.get("apps/api").local_dependencies(), ["vendor/b"])
+
+    @function
+    async def pyproject_unrelated_nested(self) -> None:
+        """A root project's source leaves out the projects nested in it that it doesn't need."""
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                "pyproject.toml": m("root", '[tool.uv.sources]\nlib = { path = "lib" }\n', "lib"),
+                "uv.lock": "",
+                "lib/pyproject.toml": m("lib"),
+                "lib/tests/fixture/pyproject.toml": m("fixture"),
+                "tools/a/pyproject.toml": m("a"),
+                "tools/a/deep/pyproject.toml": m("deep"),
+            }
+        )
+        root = found.projects().get(".")
+        self._assert_equal(await root.nested(), ["lib", "tools/a"])
+        self._assert_equal(await root.include(), ["**", "lib", "lib/**"])
+        exclude = await root.exclude()
+        self._assert_equal(
+            exclude[len(await found.workspaces().get(".").manifest_exclude()) :],
+            ["lib/tests/fixture", "lib/tests/fixture/**", "tools/a", "tools/a/**"],
+        )
+
+    @function
+    async def pyproject_nested_workspaces(self) -> None:
+        """A project belongs to the deepest workspace that has it as a member; a root's markers sort by name."""
+        found = self._pyproject_of(
+            {
+                "pyproject.toml": self._pyproject_uv_workspace("outer", ["**"]),
+                "uv.lock": "",
+                "inner/pyproject.toml": self._pyproject_uv_workspace("inner", ["pkg"]),
+                "inner/uv.lock": "",
+                "inner/pkg/pyproject.toml": self._pyproject_manifest("pkg"),
+                "a/pyproject.toml": self._pyproject_manifest("a"),
+                "a/uv.lock": "",
+                "a/pylock.toml": "",
+            }
+        )
+        projects = found.projects()
+        self._assert_equal(await projects.get("inner/pkg").workspace(), "inner")
+        self._assert_equal(await projects.get(".").workspace(), ".")
+        self._assert_equal(await found.workspaces().get("a").lockfiles(), ["pylock.toml", "uv.lock"])
+
+    @function
+    async def pyproject_layout(self) -> None:
+        """`layout` copies every project's and workspace's path and patterns, named as their fields."""
+        found = pyproject(self._pyproject_tree().as_workspace(), exclude=["**/tests/_packages/**"])
+        layout = json.loads(await found.layout())
+        project = found.projects().get("packages/a")
+        self._assert_equal(
+            next(item for item in layout["projects"] if item["path"] == "packages/a"),
+            {
+                "path": "packages/a",
+                "include": await project.include(),
+                "exclude": await project.exclude(),
+                "filesInclude": await project.files_include(),
+                "filesExclude": await project.files_exclude(),
+            },
+        )
+        workspace = found.workspaces().get(".")
+        self._assert_equal(
+            layout["workspaces"],
+            [
+                {
+                    "path": ".",
+                    "members": await workspace.members(),
+                    "localDependencies": await workspace.local_dependencies(),
+                    "include": await workspace.include(),
+                    "exclude": await workspace.exclude(),
+                    "manifestInclude": await workspace.manifest_include(),
+                    "manifestExclude": await workspace.manifest_exclude(),
+                }
             ],
         )
 

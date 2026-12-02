@@ -2,6 +2,7 @@
 # Any Dagger command may update this file; always commit it with your changes.
 # Run `dagger lock update` to refresh the pinned versions.
 [["version","2"]]
+["","git-latest",["github.com/dagger/dang-sdk"],"refs/tags/v1.0.1"]
 ["","git-latest",["github.com/dagger/python-sdk",["tagPrefix","runtime"],["version","v1.2.0"]],"refs/tags/v1.2.0"]
 ["","git-latest",["github.com/dagger/python-sdk",["tagPrefix","runtime"],["version","v1.6.0"]],"refs/tags/v1.6.0"]
 ["","git-latest",["github.com/dagger/python-sdk",["tagPrefix","runtime"],["version","v1.7.0"]],"refs/tags/v1.7.0"]
@@ -10,7 +11,7 @@
 ["","git-latest",["github.com/dagger/python-sdk",["version","v1.7.0"]],"refs/tags/v1.7.0"]
 ["","git-latest",["github.com/dagger/python-sdk",["version","v1.8.0"]],"refs/tags/v1.8.0"]
 ["","git-latest",["github.com/dagger/python-sdk"],"refs/tags/v1.2.0"]
-["","git-latest",["github.com/dagger/sdk-helpers",["version","v1"]],"refs/tags/v1.0.8"]
+["","git-latest",["github.com/dagger/sdk-helpers",["version","v1"]],"refs/tags/v1.0.13"]
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.11"]],"refs/tags/v1.0.11"]
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.12"]],"refs/tags/v1.0.12"]
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.13"]],"refs/tags/v1.0.13"]
@@ -18,6 +19,7 @@
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.8"]],"refs/tags/v1.0.8"]
 ["","git-latest",["github.com/dagger/sdk-helpers",["version","v1.0.9"]],"refs/tags/v1.0.9"]
 ["","git-latest",["github.com/dagger/skill"],"refs/tags/v0.0.2"]
+["","git-sha",["github.com/dagger/dang-sdk","refs/tags/v1.0.1"],"6dde4a9ca2cb598bf281ba36778d2428ad53aa48"]
 ["","git-sha",["github.com/dagger/python-sdk","main"],"eff8fc5056e7aef825caf381290e53c4e885a6d1"]
 ["","git-sha",["github.com/dagger/python-sdk","refs/tags/v1.2.0"],"eb9c4aa175054d8d27109afec8ab4cc9818cf2e5"]
 ["","git-sha",["github.com/dagger/python-sdk","refs/tags/v1.6.0"],"6ca458db40fd5ba61995e94d863ff6817f97ba67"]
@@ -74,5 +76,6 @@
 ["","oci-sha",["ghcr.io/zizmorcore/zizmor:1.25.2"],"sha256:14ea7f5cc7c67933394a35b5a38a277397818d232602635edb2010b313afb110"]
 ["","oci-sha",["ghcr.io/zizmorcore/zizmor:1.32.0"],"sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d"]
 ["","oci-sha",["ghcr.io/zizmorcore/zizmor:1.33.1"],"sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516"]
+["","vanity-url",["https://dagger.io/sdk/dang"],"https://github.com/dagger/dang-sdk"]
 ["","vanity-url",["https://dagger.io/sdk/helpers"],"https://github.com/dagger/sdk-helpers"]
 ["","vanity-url",["https://dagger.io/skill"],"https://github.com/dagger/skill"]

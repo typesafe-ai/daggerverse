@@ -1,0 +1,245 @@
+# Project and workspace discovery helpers, with no Dagger calls.
+#
+# Every directory holding a `pyproject.toml` is a project, and every file belongs
+# to the deepest project containing it. Every directory holding a workspace
+# marker (a lockfile by default) is a workspace: the environment root that
+# installs its members and their local dependencies. Paths are
+# workspace-root-relative, `.` for the root.
+
+# Never part of any project's input: caches, virtualenvs, VCS metadata and build output.
+let sourceExclude: [String!]! {
+  [
+    "**/__pycache__",
+    "**/*.pyc",
+    "**/node_modules",
+    "**/.venv",
+    "**/.tox",
+    "**/.nox",
+    "**/.git",
+    "**/.mypy_cache",
+    "**/.pytest_cache",
+    "**/.ruff_cache",
+    "**/.direnv",
+    "**/.devenv",
+    "**/dist",
+    "**/build",
+    "**/*.egg-info",
+  ]
+}
+
+# `include` less `exclude` and gitignored files, loaded lazily from ws.
+let load(ws: Workspace!, include: [String!]!, exclude: [String!]!): Directory! {
+  ws.directory("/", include: include, exclude: exclude, gitignore: true)
+}
+
+# The root-relative directory holding the root-relative file.
+let directoryOf(file: String!): String! {
+  Path(file).parent.string
+}
+
+# p resolved against the root-relative directory base, normalized.
+let join(base: String!, p: String!): String! {
+  if (p.hasPrefix("/")) {
+    Path(p).string
+  } else {
+    Path(base).join(Path(p)).string
+  }
+}
+
+# Whether root-relative p is root or below it.
+let under(p: String!, root: String!): Boolean! {
+  root == "." or p == root or p.hasPrefix(root + "/")
+}
+
+# Whether a normalized root-relative path points above the workspace root.
+let escapes(p: String!): Boolean! {
+  p == ".." or p.hasPrefix("../")
+}
+
+# How many directories deep root-relative p is: 0 for the root.
+let depth(p: String!): Int! {
+  if (p == ".") { 0 } else { p.split("/").length }
+}
+
+# Include patterns covering p and everything below it.
+let tree(p: String!): [String!]! {
+  if (p == ".") { ["**"] } else { [p, p + "/**"] }
+}
+
+# The paths no other path in paths contains, sorted.
+let topmost(paths: [String!]!): [String!]! {
+  let unique = paths.uniq.sort
+  unique.reject { p => unique.any { q => q != p and under(p, q) } }
+}
+
+# Whether p matches any glob in patterns (`*` within a segment, `**` across segments).
+#
+# A trailing `/**` also matches the directory itself, so `docs/**` selects
+# `docs` and everything below it.
+let matches(p: String!, patterns: [String!]!): Boolean! {
+  patterns.any { raw =>
+    let pattern = raw.trimPrefix("./").trimRight("/")
+    fullMatch(p, pattern) or (pattern.hasSuffix("/**") and fullMatch(p, pattern.trimSuffix("/**")))
+  }
+}
+
+let fullMatch(p: String!, pattern: String!): Boolean! {
+  matchSegments(p.split("/"), pattern.split("/"))
+}
+
+let matchSegments(segments: [String!]!, pattern: [String!]!): Boolean! {
+  if (pattern.isEmpty) {
+    return segments.isEmpty
+  }
+  let first = pattern[0]!
+  let rest = pattern.dropFirst
+  if (first == "**") {
+    # `**` takes any number of segments, none included.
+    let remaining = segments
+    loop {
+      if (matchSegments(remaining, rest)) {
+        return true
+      }
+      if (remaining.isEmpty) {
+        return false
+      }
+      remaining = remaining.dropFirst
+    }
+  }
+  if (segments.isEmpty) {
+    return false
+  }
+  Path(segments[0]!).matches(first) and matchSegments(segments.dropFirst, rest)
+}
+
+# PEP 503 name normalization: lowercase, collapse runs of `-`, `_` and `.` to a single hyphen.
+let normalizeName(name: String!): String! {
+  let normalized = ""
+  name.toLower.split("").each { char =>
+    if (char == "-" or char == "_" or char == ".") {
+      if (!normalized.hasSuffix("-")) {
+        normalized += "-"
+      }
+    } else {
+      normalized += char
+    }
+  }
+  normalized
+}
+
+let nameCharacters: String! { "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-" }
+let nameEdges: String! { "._-" }
+
+# The normalized project name a PEP 508 requirement string starts with, or null when it starts with none.
+#
+# A name is letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit.
+let requirementName(requirement: String!): String {
+  let characters = requirement.trimLeft(" \t\r\n").split("")
+  let name = characters.takeWhile { char => nameCharacters.contains(char) }.join("").trimRight(nameEdges)
+  if (name.isEmpty or nameEdges.contains(name.truncate(1))) {
+    return null
+  }
+  normalizeName(name)
+}
+
+# value as a table, or an empty one when it is no table.
+let asTable(value: Decoded): Map[Decoded!]! {
+  case (value) {
+    found: Map[Decoded!]! => found
+    else => [:]
+  }
+}
+
+# The table under key, or an empty one when it is missing or no table.
+let table(data: Map[Decoded!]!, key: String!): Map[Decoded!]! {
+  asTable(data[key])
+}
+
+# value as a string, or null when it is no string.
+let stringValue(value: Decoded): String {
+  case (value) {
+    text: String! => text
+    else => null
+  }
+}
+
+# The strings in a TOML array, skipping anything else.
+let stringList(value: Decoded): [String!]! {
+  case (value) {
+    items: [Decoded!]! => items.flatMap { item => if (stringValue(item) == null) { [] } else { [stringValue(item)!] } }
+    else => []
+  }
+}
+
+# The normalized names of every dependency a `pyproject.toml` declares.
+#
+# `[project].dependencies`, every `[project.optional-dependencies]` extra,
+# every `[dependency-groups]` group (whose `{ include-group = ... }` entries
+# name groups, not packages) and the legacy `[tool.uv] dev-dependencies`.
+let declaredDependencies(data: Map[Decoded!]!): [String!]! {
+  let project = table(data, "project")
+  let requirements = stringList(project["dependencies"])
+    + table(project, "optional-dependencies").values.flatMap { extra => stringList(extra) }
+    + table(data, "dependency-groups").values.flatMap { group => stringList(group) }
+    + stringList(table(table(data, "tool"), "uv")["dev-dependencies"])
+  requirements.flatMap { requirement =>
+    let name = requirementName(requirement)
+    if (name == null) { [] } else { [name!] }
+  }.uniq.sort
+}
+
+# The parts of the `pyproject.toml` at root-relative p that decide what its project needs.
+#
+# - `name`: `[project].name`, or null.
+# - `generated`: whether Dagger generated the project (`[tool.dagger] generated`).
+# - `dependencies`: the normalized names of every declared dependency (see `declaredDependencies`).
+# - `sources`: `[tool.uv.sources]`, keyed by normalized package name. Each holds
+#   its root-relative `path` targets, one per marker-split alternative, and
+#   whether any alternative is `{ workspace = true }`.
+# - `members` and `memberExclude`: `[tool.uv.workspace]`'s globs; `members` is
+#   null when the project is no uv workspace root.
+let parseManifest(p: String!, text: String!): {{
+  name: String,
+  generated: Boolean!,
+  dependencies: [String!]!,
+  sources: Map[{{paths: [String!]!, workspace: Boolean!}}!]!,
+  members: [String!],
+  memberExclude: [String!]!,
+}}! {
+  let data = (TOML.decode(text) :: Map[Decoded!]!) rescue {
+    e: Error! => raise "${join(p, "pyproject.toml")}: ${e.message}"
+  }
+  let tool = table(data, "tool")
+  let uv = table(tool, "uv")
+  let workspace = case (uv["workspace"]) {
+    found: Map[Decoded!]! => found
+    else => null
+  }
+  {{
+    name: stringValue(table(data, "project")["name"]),
+    generated: table(tool, "dagger").has("generated"),
+    dependencies: declaredDependencies(data),
+    # A source is a table, or a list of tables split by environment markers.
+    sources: table(uv, "sources").reduce([:]) { sources, name, value =>
+      let alternatives = case (value) {
+        items: [Decoded!]! => items.map { item => asTable(item) }
+        alternative: Map[Decoded!]! => [alternative]
+        else => []
+      }
+      sources.with(normalizeName(name), {{
+        paths: alternatives.flatMap { alternative =>
+          let target = stringValue(alternative["path"])
+          if (target == null) { [] } else { [join(p, target!)] }
+        },
+        workspace: alternatives.any { alternative =>
+          case (alternative["workspace"]) {
+            enabled: Boolean! => enabled
+            else => false
+          }
+        },
+      }})
+    },
+    members: if (workspace == null) { null } else { stringList(workspace!["members"]) },
+    memberExclude: if (workspace == null) { [] } else { stringList(workspace!["exclude"]) },
+  }}
+}
