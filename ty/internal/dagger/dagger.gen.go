@@ -16,8 +16,10 @@ import (
 )
 
 type CacheVolume = core.CacheVolume
+type Changeset = core.Changeset
 type Container = core.Container
 type Directory = core.Directory
+type DirectoryWithDirectoryOpts = core.DirectoryWithDirectoryOpts
 type ID = core.ID
 type Node = core.Node
 type Workspace = core.Workspace

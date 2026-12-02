@@ -6,8 +6,10 @@ import (
 	"fmt"
 	posixpath "path"
 	"slices"
+	"strconv"
 	"strings"
 
+	"dagger.io/dagger/core"
 	"golang.org/x/sync/errgroup"
 
 	"dagger/ty/internal/dagger"
@@ -42,11 +44,11 @@ type TyWorkspace struct {
 	BaseContainer *dagger.Container
 }
 
-// container returns the workspace's environment with its source, at the workspace root.
+// container returns the workspace's environment with its source, and where the workspace root is in it.
 //
 // Every member is installed, so ty resolves the imports of all of them.
 // The uv cache the environment installs from is the uv module's cache volume.
-func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) {
+func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, string, error) {
 	workspace := uv.New(m.Inputs.AsWorkspace(), uv.UvOpts{UvCache: m.UvCache}).Workspace(m.Path)
 	base := m.BaseContainer
 	if base != nil {
@@ -67,7 +69,14 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) 
 	ctr := workspace.Builder(opts).WithDependencies().Container()
 	workdir, err := ctr.Workdir(ctx)
 	if err != nil {
-		return nil, err
+		return nil, "", err
+	}
+	version, err := ctr.WithExec([]string{"ty", "version"}).Stdout(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := checkVersion(version); err != nil {
+		return nil, "", fmt.Errorf("%s: %w", m.Path, err)
 	}
 	// The build copies each member's files. Add the rest of the workspace's
 	// tree, such as a `ty.toml` at the root of a workspace with no root package.
@@ -75,7 +84,24 @@ func (m *TyWorkspace) container(ctx context.Context) (*dagger.Container, error) 
 	if m.Path != "." {
 		root = strings.TrimSuffix(workdir, "/"+m.Path)
 	}
-	return ctr.WithDirectory(root, workspace.Source()), nil
+	return ctr.WithDirectory(root, workspace.Source()), workdir, nil
+}
+
+// checkVersion fails unless `ty version` printed ty 1.0.0 or later, the first release with stable `--fix` and baselines.
+func checkVersion(output string) error {
+	// e.g. "ty 1.0.0 (e0e69c2f6 2026-12-01)"
+	fields := strings.Fields(output)
+	if len(fields) < 2 {
+		return fmt.Errorf("can't read ty's version from %q", output)
+	}
+	major, err := strconv.Atoi(strings.SplitN(fields[1], ".", 2)[0])
+	if err != nil {
+		return fmt.Errorf("can't read ty's version from %q", output)
+	}
+	if major < 1 {
+		return fmt.Errorf("ty %s is locked, but the ty module needs ty 1.0.0 or later; raise the workspace's ty requirement and relock", fields[1])
+	}
+	return nil
 }
 
 // failure folds ty's report into the error of a failed exec, which otherwise reads just "exit code N".
@@ -93,16 +119,45 @@ func (m *TyWorkspace) failure(err error) error {
 	return fmt.Errorf("ty found errors in %s (exit code %d):\n\n%s", m.Path, exec.ExitCode, strings.Join(report, "\n"))
 }
 
-// Type check this workspace with `ty check`. Fails on any error-level diagnostic.
+// Type check this workspace and fix what ty can with `ty check --fix`.
 //
-// +check
-func (m *TyWorkspace) Check(ctx context.Context) error {
-	ctr, err := m.container(ctx)
+// Fails on any error-level diagnostic ty can't fix, which applies none of
+// the fixes. As a check, it also fails while a fix is left to apply.
+//
+// +generate
+func (m *TyWorkspace) Check(ctx context.Context) (*dagger.Changeset, error) {
+	return m.run(ctx, "--fix")
+}
+
+// Record every diagnostic ty finds in the workspace's baseline file (`ty check --update-baseline`).
+//
+// `check` then fails only on the diagnostics that aren't in the baseline,
+// which lets a codebase adopt ty before its existing errors are fixed. The
+// diagnostics are those of the environment `check` runs in. Needs the
+// `baseline` option set in the workspace's ty configuration.
+func (m *TyWorkspace) UpdateBaseline(ctx context.Context) (*dagger.Changeset, error) {
+	return m.run(ctx, "--update-baseline")
+}
+
+// run returns the edits `ty check <flag>` makes to the workspace, or ty's report when it fails.
+func (m *TyWorkspace) run(ctx context.Context, flag string) (*dagger.Changeset, error) {
+	ctr, workdir, err := m.container(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = ctr.WithExec(append([]string{"ty", "check"}, m.Args...)).Sync(ctx)
-	return m.failure(err)
+	ran, err := ctr.WithExec(append([]string{"ty", "check", flag}, m.Args...)).Sync(ctx)
+	if err != nil {
+		return nil, m.failure(err)
+	}
+	return m.changes(ctr, ran, workdir), nil
+}
+
+// changes returns ty's edits to the workspace: both sides come from the same container, so nothing else differs.
+func (m *TyWorkspace) changes(before, after *dagger.Container, workdir string) *dagger.Changeset {
+	at := func(c *dagger.Container) *dagger.Directory {
+		return core.NewDirectory().WithDirectory(m.Path, c.Directory(workdir), dagger.DirectoryWithDirectoryOpts{Exclude: []string{".venv"}})
+	}
+	return at(after).Changes(at(before))
 }
 
 // The uv workspaces ty checks, keyed by root.

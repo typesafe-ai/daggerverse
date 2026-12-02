@@ -31,45 +31,50 @@ type Entrypoint implements ModuleEntrypoint {
 
   pub types: [TypeDef!]! {
     [
-      typeDef.withObject("Ty", description: "Type check Python with [ty](https://docs.astral.sh/ty/).\n\nRuns over the uv workspaces (`uv.lock`) that install `ty`. Each is type\nchecked in its own environment, built by the `uv` module, with the ty\nversion its `uv.lock` pins. Each workspace is its own check.", sourceMap: sourceMap("main.go", 142, 6))
+      typeDef.withObject("Ty", description: "Type check Python with [ty](https://docs.astral.sh/ty/).\n\nRuns over the uv workspaces (`uv.lock`) that install `ty`. Each is type\nchecked in its own environment, built by the `uv` module, with the ty\nversion its `uv.lock` pins. Each workspace is its own check.", sourceMap: sourceMap("main.go", 197, 6))
         .withFunction(
           function("Workspaces", typeDef.withObject("TyWorkspaces"))
             .withDescription("The uv workspaces ty checks: those that install `ty`, less those matching `exclude`.")
-            .withSourceMap(sourceMap("main.go", 239, 1))
+            .withSourceMap(sourceMap("main.go", 294, 1))
         )
         .withConstructor(
           function("", typeDef.withObject("Ty"))
             .withDescription("Discovers the uv workspaces that install `ty`.\n\nA workspace overrides the settings below, other than `exclude`,\n`baseContainer` and `uvCache`, in the `[tool.typesafe_daggerverse.ty]`\ntable of its `pyproject.toml`, with kebab-case keys such as `all-extras`.")
-            .withSourceMap(sourceMap("main.go", 152, 1))
-            .withArg("ws", typeDef.withObject("Workspace"), description: "A Dagger workspace detected from the current working directory or constructed from a Directory.", sourceMap: sourceMap("main.go", 155, 2))
-            .withArg("exclude", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Glob patterns of workspace paths to leave out of workspaces, e.g. `**/tests/_packages/**`.", sourceMap: sourceMap("main.go", 158, 2))
-            .withArg("groups", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "uv dependency groups to install on top of the default ones (`dev`, unless `[tool.uv] default-groups` is set). The environment must provide `ty`.", sourceMap: sourceMap("main.go", 161, 2))
-            .withArg("extras", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Extras to install when `allExtras` is off.", sourceMap: sourceMap("main.go", 164, 2))
-            .withArg("allExtras", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "Install every extra.", defaultValue: ("true" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 167, 2))
-            .withArg("noInstallPackages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Packages to leave out of the environment, e.g. ones with no wheel for the platform or too heavy to install just to type check. Their imports don't resolve.", sourceMap: sourceMap("main.go", 170, 2))
-            .withArg("args", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Additional arguments to pass to `ty check`.", sourceMap: sourceMap("main.go", 173, 2))
-            .withArg("baseContainer", typeDef.withObject("Container").withOptional(true), description: "Container the uv workspace's environment is built on, e.g. one carrying private index credentials. Defaults to the uv module's Debian uv image.", sourceMap: sourceMap("main.go", 176, 2))
-            .withArg("uvCache", typeDef.withObject("CacheVolume").withOptional(true), description: "Cache volume for uv's cache, e.g. one shared with another module. Defaults to the uv module's `uv-cache`.", sourceMap: sourceMap("main.go", 179, 2))
+            .withSourceMap(sourceMap("main.go", 207, 1))
+            .withArg("ws", typeDef.withObject("Workspace"), description: "A Dagger workspace detected from the current working directory or constructed from a Directory.", sourceMap: sourceMap("main.go", 210, 2))
+            .withArg("exclude", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Glob patterns of workspace paths to leave out of workspaces, e.g. `**/tests/_packages/**`.", sourceMap: sourceMap("main.go", 213, 2))
+            .withArg("groups", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "uv dependency groups to install on top of the default ones (`dev`, unless `[tool.uv] default-groups` is set). The environment must provide `ty`.", sourceMap: sourceMap("main.go", 216, 2))
+            .withArg("extras", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Extras to install when `allExtras` is off.", sourceMap: sourceMap("main.go", 219, 2))
+            .withArg("allExtras", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "Install every extra.", defaultValue: ("true" :: Dagger.JSON!), sourceMap: sourceMap("main.go", 222, 2))
+            .withArg("noInstallPackages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Packages to leave out of the environment, e.g. ones with no wheel for the platform or too heavy to install just to type check. Their imports don't resolve.", sourceMap: sourceMap("main.go", 225, 2))
+            .withArg("args", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Additional arguments to pass to `ty check`.", sourceMap: sourceMap("main.go", 228, 2))
+            .withArg("baseContainer", typeDef.withObject("Container").withOptional(true), description: "Container the uv workspace's environment is built on, e.g. one carrying private index credentials. Defaults to the uv module's Debian uv image.", sourceMap: sourceMap("main.go", 231, 2))
+            .withArg("uvCache", typeDef.withObject("CacheVolume").withOptional(true), description: "Cache volume for uv's cache, e.g. one shared with another module. Defaults to the uv module's `uv-cache`.", sourceMap: sourceMap("main.go", 234, 2))
         ),
-      typeDef.withObject("TyWorkspaces", description: "The uv workspaces ty checks, keyed by root.\n\n`check` runs once per selected workspace, so each workspace is its own\ncheck that can be selected or skipped on its own.", sourceMap: sourceMap("main.go", 114, 6))
+      typeDef.withObject("TyWorkspaces", description: "The uv workspaces ty checks, keyed by root.\n\n`check` runs once per selected workspace, so each workspace is its own\ncheck that can be selected or skipped on its own.", sourceMap: sourceMap("main.go", 169, 6))
         .withCollection
         .withFunction(
           function("Workspace", typeDef.withObject("TyWorkspace"))
             .withDescription("The workspace rooted at `path`.")
-            .withSourceMap(sourceMap("main.go", 125, 1))
-            .withArg("path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Workspace root (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 127, 2))
+            .withSourceMap(sourceMap("main.go", 180, 1))
+            .withArg("path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Workspace root (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 182, 2))
         )
         .withCollectionGet("Workspace")
-        .withField("Paths", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Workspace roots (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 117, 2))
+        .withField("Paths", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Workspace roots (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 172, 2))
         .withCollectionKeys("Paths"),
-      typeDef.withObject("TyWorkspace", description: "One uv workspace that ty type checks.", sourceMap: sourceMap("main.go", 21, 6))
+      typeDef.withObject("TyWorkspace", description: "One uv workspace that ty type checks.", sourceMap: sourceMap("main.go", 23, 6))
         .withFunction(
-          function("Check", typeDef.withKind(TypeDefKind.VOID_KIND).withOptional(true))
-            .withDescription("Type check this workspace with `ty check`. Fails on any error-level diagnostic.")
-            .withSourceMap(sourceMap("main.go", 99, 1))
-            .withCheck
+          function("Check", typeDef.withObject("Changeset"))
+            .withDescription("Type check this workspace and fix what ty can with `ty check --fix`.\n\nFails on any error-level diagnostic ty can't fix, which applies none of\nthe fixes. As a check, it also fails while a fix is left to apply.")
+            .withSourceMap(sourceMap("main.go", 128, 1))
+            .withGenerator
         )
-        .withField("Path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Workspace root (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 23, 2))
+        .withFunction(
+          function("UpdateBaseline", typeDef.withObject("Changeset"))
+            .withDescription("Record every diagnostic ty finds in the workspace's baseline file (`ty check --update-baseline`).\n\n`check` then fails only on the diagnostics that aren't in the baseline,\nwhich lets a codebase adopt ty before its existing errors are fixed. The\ndiagnostics are those of the environment `check` runs in. Needs the\n`baseline` option set in the workspace's ty configuration.")
+            .withSourceMap(sourceMap("main.go", 138, 1))
+        )
+        .withField("Path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Workspace root (holding uv.lock), relative to the Dagger workspace root. `.` for the root.", sourceMap: sourceMap("main.go", 25, 2))
     ]
   }
 

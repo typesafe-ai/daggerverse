@@ -50,6 +50,7 @@ var functions = []functionSpec{
 	{Name: "workspace", Receiver: "TyWorkspaces", FnName: "Workspace", Args: map[string]argumentSpec{"path": {Required: true, Default: "", Encoding: "string"}}},
 	{Name: "tyWorkspace", Receiver: "TyWorkspace", FnName: "", Args: map[string]argumentSpec{}},
 	{Name: "check", Receiver: "TyWorkspace", FnName: "Check", Args: map[string]argumentSpec{}},
+	{Name: "updateBaseline", Receiver: "TyWorkspace", FnName: "UpdateBaseline", Args: map[string]argumentSpec{}},
 }
 
 func main() {
