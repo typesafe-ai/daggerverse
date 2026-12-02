@@ -98,7 +98,9 @@ class DeptryProject(_Type):
         return Check(_ctx)
 
     async def group(self) -> str:
-        """Returns
+        """Dependency group of the uv workspace's root project that locks deptry.
+
+        Returns
         -------
         str
             The `String` scalar type represents textual data, represented as
@@ -145,7 +147,9 @@ class DeptryProject(_Type):
         return await _ctx.execute(str)
 
     async def path(self) -> str:
-        """Returns
+        """Project path, relative to the workspace root. `.` for the root.
+
+        Returns
         -------
         str
             The `String` scalar type represents textual data, represented as
@@ -190,7 +194,10 @@ class DeptryProject(_Type):
         return await _ctx.execute(str)
 
     async def workspace(self) -> str | None:
-        """Returns
+        """Root of the uv workspace the project belongs to, whose uv.lock pins
+        its deptry. Null outside any.
+
+        Returns
         -------
         str | None
             The `String` scalar type represents textual data, represented as
@@ -300,29 +307,24 @@ class DeptryProjects(_Type):
 
 
 
-def deptry(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev', base_container: Container | None = None, args: list[str] | None = None, session: _Session | None = None,) -> Deptry:
+def deptry(ws: Workspace, *, exclude: list[str] | None = None, group: str | None = None, base_container: Container | None = None, args: list[str] | None = None, session: _Session | None = None,) -> Deptry:
     """
-    Discover the projects: one per `pyproject.toml` the `pyproject` module
-    finds, other than Dagger-generated ones, that declares dependencies
-    (see `_project_info`) and either has its
-    own package source or declares a `[tool.deptry]` section. A project
-    with
-    no package of its own (e.g. a uv workspace root that only aggregates
-    members in subdirectories) is left out, unless its `[tool.deptry]`
-    section opts it in explicitly. Paths matching `exclude` are left out
-    too.
+    Linter for Python dependency issues.
 
-    A project overrides `args` in the `[tool.typesafe_daggerverse.deptry]`
-    table of its `pyproject.toml`.
+    deptry checks a single Python project: it reads the declared
+    dependencies
+    (from a `pyproject.toml`) and scans that project's source for imports
+    to
+    find unused, missing, misplaced or transitive dependencies. `projects`
+    discovers every project in the source tree, and its `check` runs once
+    per
+    project, so one Dagger check covers a monorepo.
 
-    The workspace is walked on the host, and only the pyproject.toml files
-    are loaded.
+    Learn more about deptry at <https://deptry.com>.
 
     Parameters
     ----------
     ws:
-        A Dagger workspace detected from the current working directory or
-        constructed from a Directory.
     exclude:
         Glob patterns of project paths to leave out of projects, e.g.
         **/tests/_packages/**.
@@ -340,8 +342,8 @@ def deptry(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev
         raise _type_error("deptry", "ws", ws, "Workspace")
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
         raise _type_error("deptry", "exclude", exclude, "list[str] | None")
-    if not (isinstance(group, str)):
-        raise _type_error("deptry", "group", group, "str")
+    if not (group is None or isinstance(group, str)):
+        raise _type_error("deptry", "group", group, "str | None")
     if not (base_container is None or isinstance(base_container, Container)):
         raise _type_error("deptry", "base_container", base_container, "Container | None")
     if not (args is None or (isinstance(args, list) and all(isinstance(_v0, str) for _v0 in args))):
@@ -349,7 +351,7 @@ def deptry(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev
     _args = [
         _Arg("ws", ws),
         _Arg("exclude", exclude, None),
-        _Arg("group", group, 'dev'),
+        _Arg("group", group, None),
         _Arg("baseContainer", base_container, None),
         _Arg("args", args, None),
     ]

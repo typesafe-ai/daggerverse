@@ -1,0 +1,221 @@
+"""
+Linter for Python dependency issues.
+
+deptry checks a single Python project: it reads the declared dependencies
+(from a `pyproject.toml`) and scans that project's source for imports to
+find unused, missing, misplaced or transitive dependencies. `projects`
+discovers every project in the source tree, and its `check` runs once per
+project, so one Dagger check covers a monorepo.
+
+Learn more about deptry at <https://deptry.com>.
+"""
+type Deptry {
+  let items: [DeptryProject!]!
+
+  """
+  Discover the projects: one per `pyproject.toml` the `pyproject` module
+  finds, other than Dagger-generated ones, that declares `[project].dependencies`
+  and either has its own package source (a `src` directory, or a package
+  directory named after the project) or declares a `[tool.deptry]` section.
+  A project with no package of its own (e.g. a uv workspace root that only
+  aggregates members in subdirectories) is left out, unless its
+  `[tool.deptry]` section opts it in explicitly. Paths matching `exclude`
+  are left out too.
+
+  A project overrides `args` in the `[tool.typesafe_daggerverse.deptry]`
+  table of its `pyproject.toml`.
+  """
+  new(
+    ws: Workspace!,
+    """
+    Glob patterns of project paths to leave out of projects, e.g. **/tests/_packages/**.
+    """
+    exclude: [String!]! = [],
+    """
+    Dependency group of each uv workspace's root project whose locked deptry its projects' checks run.
+    """
+    group: String! = "dev",
+    """
+    Container with uv, to install deptry into. Defaults to the official ghcr.io/astral-sh/uv image.
+    """
+    baseContainer: Container = null,
+    """
+    Additional arguments to pass to deptry (added before the project root).
+    """
+    args: [String!]! = [],
+  ) {
+    # A workspace made from a directory and passed to a module is keyed by its
+    # contents, so discovery stays cached until one of the files it reads changes.
+    let discovery = pyproject(
+      ws: ws.directory("/", include: discoveryInclude, gitignore: true).asWorkspace,
+      exclude: exclude,
+    )
+    let base = (baseContainer ?? container.from(pinnedImage("uv")))
+      .withEnvVariable("UV_COMPILE_BYTECODE", "1")
+      # Put the `deptry` launcher on PATH so a plain `deptry` works.
+      .withEnvVariable("UV_TOOL_BIN_DIR", "/usr/local/bin")
+    let locked = discovery.workspaceList.{{ path, lockfiles }}
+      .filter { workspace => workspace.lockfiles.contains("uv.lock") }
+      .map { workspace => workspace.path }
+    let found = discovery.projectList.{{ path, generated, workspace, filesInclude, filesExclude, pyproject.{{ contents }} }}
+    self.items = found.flatMap { project =>
+      # Dagger's generated sdk/ and clients/ are projects too, but not ours to check.
+      if (project.generated) {
+        continue []
+      }
+      let manifest = (TOML.decode(project.pyproject.contents) :: Map[Decoded!]!) rescue null
+      let table = if (manifest == null) { [:] } else { (manifest!["project"] :: Map[Decoded!]) ?? [:] }
+      # A file without `[project].dependencies` (e.g. tooling-only config) is skipped rather than run and hard-failed.
+      if (!table.has("dependencies")) {
+        continue []
+      }
+      let name = table["name"] :: String
+      let module = if (name == null) { null } else { moduleName(name!) }
+      let configured = ((manifest!["tool"] :: Map[Decoded!]) ?? [:]).has("deptry")
+      if (!configured and !hasPackageLayout(ws, project.path, module)) {
+        continue []
+      }
+      let workspace = project.workspace
+      [DeptryProject(
+        path: project.path,
+        workspace: workspace,
+        group: group,
+        module: module,
+        files: ws.directory("/", include: project.filesInclude, exclude: project.filesExclude, gitignore: true),
+        lock: if (workspace != null and locked.contains(workspace!)) {
+          let lockPath = Path(workspace!).join("uv.lock").string
+          discovery.workspaces.get(workspace!).manifests.file(lockPath)
+        } else {
+          null
+        },
+        base: base,
+        args: ownArgs(manifest!) ?? args,
+      )]
+    }
+    self
+  }
+
+  """
+  Every Python project deptry checks in the source tree.
+  """
+  projects: DeptryProjects! {
+    DeptryProjects(paths: items.map { item => item.path }, items: items)
+  }
+}
+
+"""
+Every Python project deptry checks in the source tree, keyed by its path.
+
+`check` runs once per selected project, so each project is its own check
+that can be selected or skipped on its own.
+"""
+type DeptryProjects @collection {
+  """
+  Project paths, relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let items: [DeptryProject!]!
+
+  """
+  The project at `path`.
+  """
+  project(path: String!): DeptryProject! @get {
+    let item = items.find { item => item.path == path }
+    if (item == null) {
+      raise "deptry checks no project at '${path}'"
+    }
+    item!
+  }
+}
+
+"""
+One Python project that deptry checks.
+"""
+type DeptryProject {
+  """
+  Project path, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  """
+  Root of the uv workspace the project belongs to, whose uv.lock pins its deptry. Null outside any.
+  """
+  workspace: String
+
+  """
+  Dependency group of the uv workspace's root project that locks deptry.
+  """
+  group: String!
+
+  # The project's first-party import name, passed as `--known-first-party`.
+  let module: String
+  # The files this project owns: its directory less the projects nested in it.
+  let files: Directory!
+  # The uv workspace's uv.lock, or null when it has none.
+  let lock: File
+  let base: Container!
+  let args: [String!]!
+
+  """
+  The deptry version the check runs: the one the uv workspace's uv.lock resolves for `group`.
+
+  Fails for a project outside any uv workspace, or whose workspace has no uv.lock.
+  """
+  version: String! {
+    if (lock == null) {
+      let lockPath = Path(workspace ?? path).join("uv.lock").string
+      raise "${path}: no ${lockPath} to lock deptry in; deptry runs the version its uv workspace's uv.lock locks"
+    }
+    let version = lockedVersion(lock!.contents, group, "deptry")
+    if (version == null) {
+      let lockPath = Path(workspace ?? ".").join("uv.lock").string
+      raise "${path}: ${lockPath} locks no deptry in the '${group}' group of its root project; add it there (`uv add --group ${group} deptry`) and lock"
+    }
+    version!
+  }
+
+  """
+  Run `deptry .` in this project and fail on any dependency issue.
+
+  Only the files this project owns are loaded: its directory less the
+  projects nested in it, such as generated Dagger code or test fixtures.
+  """
+  check: Void @check {
+    let known = if (module == null) { [] } else { ["--known-first-party", module!] }
+    let projectDir = if (path == ".") { files } else { files.directory(path) }
+    base
+      .withExec(["uv", "tool", "install", "deptry==${version}"])
+      # `FORCE_COLOR` makes deptry colorize its report even though its stdout
+      # is a pipe, so Dagger's rendered exec logs show color. The copy folded
+      # into the raised error has the codes stripped (see `failure`). Pass
+      # `--no-ansi` via the `args` setting to opt out.
+      .withEnvVariable("FORCE_COLOR", "1")
+      .withWorkdir("/work")
+      .withDirectory("/work", projectDir)
+      .withExec(["deptry"] + known + args + ["."])
+      .sync rescue {
+        e: GraphQLError! => raise failure(e)
+      }
+    null
+  }
+
+  # Folds deptry's report into the error of a failed exec, which otherwise
+  # reads just "exit code N", with its color codes stripped: the error is
+  # rendered as plain text.
+  let failure(error: GraphQLError!): String! {
+    let exec = JSON.decode(error.extensions) :: Map[Decoded!]!
+    if ((exec["_type"] :: String) != "EXEC_ERROR") {
+      raise error
+    }
+    let streams = [exec["stdout"] :: String, exec["stderr"] :: String]
+    let report = streams.map { stream => stripColors(stream ?? "").trimSpace }.reject { text => text.isEmpty }.uniq
+    let exitCode = exec["exitCode"] :: Int
+    let summary = "deptry found issues in ${path} (exit code ${exitCode})"
+    if (report.isEmpty) {
+      return summary
+    }
+    let detail = report.join("\n")
+    "${summary}:\n\n${detail}"
+  }
+}
