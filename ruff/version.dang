@@ -1,0 +1,181 @@
+# The ruff version a workspace pins, resolved without PyPI.
+
+# The files that can pin the ruff version, in the order `resolveVersion` reads them.
+let versionFiles: [String!]! {
+  ["uv.lock", "ruff.toml", ".ruff.toml", "pyproject.toml"]
+}
+
+# The ruff image and the version used when the workspace pins none, from this
+# module's `images/ruff/Dockerfile`, which Dependabot keeps current.
+let defaultImage: {{name: String!, version: String!}}! {
+  let dockerfile = currentModule.source.file("images/ruff/Dockerfile").contents
+  let from = dockerfile.split("\n").find { line => line.hasPrefix("FROM ") }
+  if (from == null) {
+    raise "no FROM line in images/ruff/Dockerfile"
+  }
+  let reference = from!.trimPrefix("FROM ").trimSpace.split(" ")[0]!
+  let tag = reference.split(":").takeLast[0]!
+  {{ name: reference.trimSuffix(":" + tag), version: tag }}
+}
+
+# The image tag for the ruff version the files pin, or `fallback` when they pin none.
+#
+# The first file that pins one wins: the version `uv.lock` resolves, then
+# `required-version` in `ruff.toml`, `.ruff.toml` or `pyproject.toml`'s `[tool.ruff]`.
+let resolveVersion(files: Directory!, fallback: String!): String! {
+  let lock = toml(files, "uv.lock")
+  let locked = lock["package"] :: [Map[Decoded!]!]
+  # Skip the workspace root and local members, which may also be named
+  # "ruff": only the resolved dependency carries the tool's version.
+  let dependency = (locked ?? []).find { package =>
+    let source = (package["source"] :: Map[Decoded!]) ?? [:]
+    (package["name"] :: String) == "ruff" and !source.has("editable") and !source.has("virtual")
+  }
+  if (dependency != null) {
+    return dependency!["version"] :: String!
+  }
+  let pinned = [
+    toml(files, "ruff.toml")["required-version"],
+    toml(files, ".ruff.toml")["required-version"],
+    table(table(toml(files, "pyproject.toml"), "tool"), "ruff")["required-version"],
+  ].map { value => value :: String }.find { value => value != null }
+  if (pinned == null) {
+    return fallback
+  }
+  resolveSpecifier(pinned!, fallback)
+}
+
+# The TOML file `name` of files, decoded; empty when there is none.
+let toml(files: Directory!, name: String!): Map[Decoded!]! {
+  let text = files.file(name).contents rescue null
+  if (text == null) {
+    return [:]
+  }
+  TOML.decode(text!) :: Map[Decoded!]!
+}
+
+# The table under key, or an empty one when it is missing or no table.
+let table(data: Map[Decoded!]!, key: String!): Map[Decoded!]! {
+  (data[key] :: Map[Decoded!]) ?? [:]
+}
+
+# The image tag for a configured version: an exact pin as is, minus any
+# leading `==`; a range its lowest compatible version, or `fallback` when it
+# has no lower bound.
+let resolveSpecifier(value: String!, fallback: String!): String! {
+  let stripped = value.trimSpace
+  let exact = if (stripped.hasPrefix("==")) {
+    !stripped.contains("*")
+  } else {
+    !stripped.split("").any { char => "><=!~".contains(char) }
+  }
+  if (exact) {
+    return stripped.trimPrefix("==").trimSpace
+  }
+  minimalCompatibleVersion(stripped) ?? fallback
+}
+
+# The lowest version satisfying a PEP 440 specifier, or null when it has no lower bound.
+#
+# The candidates are the specifier's own lower bounds (`>=`, `~=`, `==`, and
+# the next patch release after a `>`), each padded to an `X.Y.Z` image tag,
+# and the lowest one every clause accepts wins. Versions are releases, such
+# as `0.6.0`: ruff publishes no other kind.
+let minimalCompatibleVersion(specifier: String!): String {
+  let clauses = specifier.split(",").map { clause => parseClause(clause) }
+  let candidates = clauses.flatMap { clause =>
+    if (clause.operator == ">=" or clause.operator == "~=" or clause.operator == "==") {
+      [padRelease(release(clause.version.trimSuffix(".*")))]
+    } else if (clause.operator == ">") {
+      let padded = padRelease(release(clause.version))
+      [padded.dropLast + [padded.takeLast[0]! + 1]]
+    } else {
+      []
+    }
+  }
+  let feasible = candidates.filter { candidate => clauses.all { clause => satisfies(candidate, clause) } }
+  if (feasible.isEmpty) {
+    return null
+  }
+  let lowest = feasible.dropFirst.reduce(feasible[0]!) { lowest, candidate =>
+    if (compareReleases(candidate, lowest) < 0) { candidate } else { lowest }
+  }
+  lowest.join(".")
+}
+
+let operators: [String!]! {
+  ["===", "~=", "==", "!=", "<=", ">=", "<", ">"]
+}
+
+# One clause of a specifier, such as `>=0.4.4`.
+let parseClause(clause: String!): {{operator: String!, version: String!}}! {
+  let text = clause.trimSpace
+  let operator = operators.find { operator => text.hasPrefix(operator) }
+  if (operator == null) {
+    raise "can't read the version specifier clause \"${text}\""
+  }
+  {{ operator: operator!, version: text.trimPrefix(operator!).trimSpace }}
+}
+
+# The release segments of a version such as `0.6.0`.
+let release(version: String!): [Int!]! {
+  version.split(".").map { segment =>
+    segment.toInt rescue {
+      e: Error! => raise "can't read the ruff version \"${version}\": only releases such as 0.6.0 are supported"
+    }
+  }
+}
+
+# A bare `X` or `X.Y` release padded to `X.Y.Z`, the tags ruff publishes.
+let padRelease(release: [Int!]!): [Int!]! {
+  padTo(release, 3)
+}
+
+# release with zeros appended up to length segments. Trailing zeros don't change a release's order.
+let padTo(release: [Int!]!, length: Int!): [Int!]! {
+  let padded = release
+  loop {
+    if (padded.length >= length) {
+      break
+    }
+    padded += [0]
+  }
+  padded
+}
+
+# -1, 0 or 1 as release a is lower than, equal to or higher than b.
+let compareReleases(a: [Int!]!, b: [Int!]!): Int! {
+  let length = if (a.length > b.length) { a.length } else { b.length }
+  let left = padTo(a, length)
+  let right = padTo(b, length)
+  let difference = left.map { segment, i => segment - right[i]! }.find { delta => delta != 0 } ?? 0
+  if (difference < 0) { -1 } else if (difference > 0) { 1 } else { 0 }
+}
+
+# Whether release starts with prefix, padded with zeros.
+let hasReleasePrefix(release: [Int!]!, prefix: [Int!]!): Boolean! {
+  padTo(release, prefix.length).takeFirst(prefix.length) == prefix
+}
+
+# Whether the release candidate satisfies one specifier clause.
+let satisfies(candidate: [Int!]!, clause: {{operator: String!, version: String!}}!): Boolean! {
+  let operator = clause.operator
+  if (operator == "===") {
+    return candidate.join(".") == clause.version
+  }
+  if (operator == "==" or operator == "!=") {
+    let equal = if (clause.version.hasSuffix(".*")) {
+      hasReleasePrefix(candidate, release(clause.version.trimSuffix(".*")))
+    } else {
+      compareReleases(candidate, release(clause.version)) == 0
+    }
+    return equal == (operator == "==")
+  }
+  let bound = release(clause.version)
+  let order = compareReleases(candidate, bound)
+  if (operator == "~=") {
+    # `~=X.Y.Z` is `>=X.Y.Z, ==X.Y.*`.
+    return order >= 0 and hasReleasePrefix(candidate, bound.dropLast)
+  }
+  if (operator == ">=") { order >= 0 } else if (operator == "<=") { order <= 0 } else if (operator == ">") { order > 0 } else { order < 0 }
+}

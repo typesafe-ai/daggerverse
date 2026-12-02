@@ -215,6 +215,10 @@ type ModuleTypes {
             .withDescription("The `format` generator formats a dirty file and changes nothing else.")
         )
         .withFunction(
+          function("ruff_version_resolution", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("The ruff version comes from the first file that pins one, a range resolving to its lowest version.")
+        )
+        .withFunction(
           function("tach_clean", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("`check` passes in a project whose imports keep to its layers.")
         )

@@ -1372,6 +1372,7 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.ruff_check_clean)
             tg.start_soon(_in_span, self.ruff_format_clean)
             tg.start_soon(_in_span, self.ruff_check_unfixable)
+            tg.start_soon(_in_span, self.ruff_version_resolution)
 
     @function
     async def ruff_check_fix(self) -> str:
@@ -1406,6 +1407,53 @@ print("LAYER_CACHE_OK")
         except QueryError:
             return
         raise AssertionError("expected ruff check to fail on an undefined name")
+
+    @function
+    async def ruff_version_resolution(self) -> None:
+        """The ruff version comes from the first file that pins one, a range resolving to its lowest version."""
+
+        def lock(*packages: str) -> str:
+            return "version = 1\n" + "".join(f"\n[[package]]\n{package}" for package in packages)
+
+        project = 'name = "myproject"\nversion = "0.1.0"\nsource = { editable = "." }\n'
+        locked_ruff = 'name = "ruff"\nversion = "0.4.8"\nsource = { registry = "https://pypi.org/simple" }\n'
+        # A local project named "ruff" doesn't shadow the locked dependency.
+        local_ruff = 'name = "ruff"\nversion = "0.1.0"\nsource = { editable = "." }\n'
+        cases = {
+            "uv.lock": ({"uv.lock": lock(project, locked_ruff)}, "0.4.8"),
+            "uv.lock with a project named ruff": ({"uv.lock": lock(local_ruff, locked_ruff)}, "0.4.8"),
+            "uv.lock over ruff.toml": (
+                {"uv.lock": lock(project, locked_ruff), "ruff.toml": 'required-version = "==0.5.0"\n'},
+                "0.4.8",
+            ),
+            "exact pin": ({"ruff.toml": 'required-version = "==0.5.0"\n'}, "0.5.0"),
+            "range": ({".ruff.toml": 'required-version = ">=0.4.4,<0.5.0"\n'}, "0.4.4"),
+            "pyproject.toml past a uv.lock without ruff": (
+                {"uv.lock": lock(project), "pyproject.toml": '[tool.ruff]\nrequired-version = ">=0.6.0"\n'},
+                "0.6.0",
+            ),
+            "compatible release": ({"ruff.toml": 'required-version = "~=0.5"\n'}, "0.5.0"),
+            "wildcard": ({"ruff.toml": 'required-version = "==0.5.*"\n'}, "0.5.0"),
+            "exclusive lower bound": ({"ruff.toml": 'required-version = ">0.5.0"\n'}, "0.5.1"),
+        }
+        # Ranges with no lower bound left resolve to the module's default image.
+        default = await ruff(core().directory().as_workspace()).version()
+        cases["upper bound only"] = ({"ruff.toml": 'required-version = "<1.0.0"\n'}, default.removeprefix("ruff "))
+        cases["lower bound excluded"] = (
+            {"ruff.toml": 'required-version = ">=0.4.4,!=0.4.4"\n'},
+            default.removeprefix("ruff "),
+        )
+
+        async def resolves(name: str, files: dict[str, str], expected: str) -> None:
+            tree = core().directory()
+            for path, contents in files.items():
+                tree = tree.with_new_file(path, contents)
+            if (version := await ruff(tree.as_workspace()).version()) != f"ruff {expected}":
+                raise AssertionError(f"{name}: expected ruff {expected}, got {version}")
+
+        async with anyio.create_task_group() as tg:
+            for name, (files, expected) in cases.items():
+                tg.start_soon(resolves, name, files, expected)
 
     @function
     async def uv_workspace_build_partial_workspace(self) -> None:

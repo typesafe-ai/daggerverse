@@ -1,0 +1,82 @@
+"""
+Ruff Python linter and formatter.
+
+`check` and `format` are generators: `dagger generate` applies their fixes,
+and `dagger check --generated` fails while either would change a file. `check` also
+fails on violations ruff can't fix.
+"""
+type Ruff {
+  """
+  Container with ruff installed.
+  """
+  ctr: Container!
+
+  """
+  Source tree: the Dagger workspace, less `exclude` and gitignored files.
+  """
+  source: Directory!
+
+  new(
+    ws: Workspace!,
+    """
+    Container with ruff installed. Defaults to the official ghcr.io/astral-sh/ruff image.
+    """
+    ctr: Container = null,
+    """
+    Ruff image tag. Only used when `ctr` is not provided. Defaults to the version the workspace pins.
+    """
+    version: String = null,
+    """
+    Glob patterns of workspace paths that are not uploaded to the Dagger engine.
+    """
+    # Never uploaded. No `.gitignore` lists `.git`; caches, virtualenvs and build
+    # output are left to the gitignore filter.
+    exclude: [String!]! = ["**/.git"],
+  ) {
+    self.ctr = if (ctr != null) {
+      ctr!
+    } else {
+      let image = defaultImage
+      let tag = version ?? resolveVersion(ws.directory("/", include: versionFiles, gitignore: true), image.version)
+      container.from("${image.name}:${tag}")
+    }
+    # The workspace gets a new cache key on every run, and so does everything
+    # loaded from it. Re-loading the source as a workspace of its own keys it
+    # by its contents, so ruff reruns only when a file changes.
+    self.source = ws.directory("/", exclude: exclude, gitignore: true).asWorkspace.directory("/")
+    self
+  }
+
+  """
+  The resolved ruff version.
+  """
+  version: String! @cache(ttl: "1h") {
+    ctr.withExec(["/ruff", "version"]).stdout.trimSpace
+  }
+
+  """
+  Fix lint violations with `ruff check --fix`.
+
+  Fails when violations ruff can't fix remain.
+  """
+  check: Changeset! @generate {
+    fix(["check", "--fix"])
+  }
+
+  """
+  Format source files with `ruff format`.
+  """
+  format: Changeset! @generate {
+    fix(["format"])
+  }
+
+  # The edits `ruff <args> .` makes to the source.
+  let fix(args: [String!]!): Changeset! {
+    let fixed = ctr
+      .withWorkdir("/work")
+      .withMountedDirectory("/work", source)
+      .withExec(["/ruff"] + args + ["--no-cache", "."])
+      .directory("/work")
+    directory.withDirectory(".", fixed).changes(directory.withDirectory(".", source))
+  }
+}
