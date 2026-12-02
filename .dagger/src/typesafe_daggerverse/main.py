@@ -2454,7 +2454,7 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.tach_fails_on_layer_violation)
             tg.start_soon(_in_span, self.tach_version_from_lock_group)
             tg.start_soon(_in_span, self.tach_project_settings)
-            tg.start_soon(_in_span, self.tach_go_test)
+            tg.start_soon(_in_span, self.tach_lock_parsing)
 
     def _tach_project(self, source: Directory, **kwargs: Any) -> TachProject:
         return tach(source.as_workspace(), **kwargs).projects().get(".")
@@ -2515,28 +2515,71 @@ print("LAYER_CACHE_OK")
 
     @function
     async def tach_project_settings(self) -> None:
-        """A project's `[tool.typesafe_daggerverse.tach]` table overrides the module's settings."""
+        """A project's `[tool.typesafe_daggerverse.tach]` table overrides only the module settings it sets."""
         pyproject_ = await _src(self._TACH_FIXTURE).file("pyproject.toml").contents()
 
-        def project(table: str) -> TachProject:
-            source = _src(self._TACH_FIXTURE).with_new_file(
-                "pyproject.toml", f"{pyproject_}\n[tool.typesafe_daggerverse.tach]\n{table}"
-            )
-            return self._tach_project(source, group="lint")
+        def project(tables: str, group: str) -> TachProject:
+            source = _src(self._TACH_FIXTURE).with_new_file("pyproject.toml", f"{pyproject_}\n{tables}")
+            return self._tach_project(source, group=group)
 
         # The module's `lint` group has no tach (see `tach_version_from_lock_group`); the project's `dev` does.
-        if (version := await project('group = "dev"\n').version()) != "0.35.3":
+        if (
+            version := await project('[tool.typesafe_daggerverse.tach]\ngroup = "dev"\n', "lint").version()
+        ) != "0.35.3":
             raise AssertionError(f"expected the project's group to win, got {version}")
+        # Another module's table keeps the module's group.
+        if (
+            version := await project('[tool.typesafe_daggerverse.deptry]\nargs = ["-v"]\n', "dev").version()
+        ) != "0.35.3":
+            raise AssertionError(f"expected the module's group to stay, got {version}")
         try:
-            await project('groups = ["dev"]\n').version()
-        except QueryError:
+            await project('[tool.typesafe_daggerverse.tach]\ngroups = ["dev"]\n', "dev").version()
+        except QueryError as exc:
+            if "[tool.typesafe_daggerverse.tach]" not in str(exc):
+                raise AssertionError(f"expected the error to name the table, got: {exc}") from exc
             return
         raise AssertionError("expected a key that is no setting to fail")
 
     @function
-    async def tach_go_test(self) -> None:
-        """Run the tach module's Go unit tests (the lock parsing and settings overrides, engine-free)."""
-        await _go_test("tach").sync()
+    async def tach_lock_parsing(self) -> None:
+        """`version` reads the root project's group only, and a group's own version when the lock holds several tachs."""
+        lock = (
+            "version = 1\n"
+            '\n[[package]]\nname = "root"\nversion = "0"\nsource = { virtual = "." }\n'
+            '[package.dev-dependencies]\ndev = [{ name = "ruff" }]\ntach = [{ name = "tach" }]\n'
+            '\n[[package]]\nname = "member"\nversion = "0"\nsource = { editable = "member" }\n'
+            '[package.dev-dependencies]\ndev = [{ name = "tach" }]\n'
+            '\n[[package]]\nname = "ruff"\nversion = "0.15.0"\n'
+            '\n[[package]]\nname = "tach"\nversion = "0.33.4"\n'
+        )
+        several = (
+            "version = 1\n"
+            '\n[[package]]\nname = "root"\nversion = "0"\nsource = { virtual = "." }\n'
+            '[package.dev-dependencies]\ndev = [{ name = "tach", version = "0.33.4" }]\n'
+            '\n[[package]]\nname = "tach"\nversion = "0.33.4"\n'
+            '\n[[package]]\nname = "tach"\nversion = "0.30.0"\n'
+        )
+
+        def project(uv_lock: str, group: str) -> TachProject:
+            source = (
+                core()
+                .directory()
+                .with_new_file("pyproject.toml", '[project]\nname = "root"\nversion = "0"\n')
+                .with_new_file("tach.toml", 'source_roots = ["src"]\n')
+                .with_new_file("uv.lock", uv_lock)
+            )
+            return self._tach_project(source, group=group)
+
+        self._assert_equal(await project(lock, "tach").version(), "0.33.4")
+        self._assert_equal(await project(several, "dev").version(), "0.33.4")
+        # A member's group doesn't count: only the root project's.
+        try:
+            await project(lock, "dev").version()
+        except QueryError as exc:
+            if "uv add --group dev tach" not in str(exc):
+                raise AssertionError(f"expected the error to say how to lock tach, got: {exc}") from exc
+            return
+        raise AssertionError("expected the root project's dev group, which has no tach, to fail")
 
     # ---- ty module checks ----
 

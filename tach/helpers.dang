@@ -1,0 +1,79 @@
+# What discovery reads: the files the `pyproject` module reads with its default workspace markers, and each `tach.toml`.
+let discoveryInclude: [String!]! {
+  ["**/pyproject.toml", "**/.gitignore", "**/uv.lock", "**/pylock.toml", "**/tach.toml"]
+}
+
+# The image reference in this module's `images/<name>/Dockerfile`, which Dependabot keeps current.
+let pinnedImage(name: String!): String! {
+  let path = "images/${name}/Dockerfile"
+  let from = currentModule.source.file(path).contents.split("\n").find { line => line.hasPrefix("FROM ") }
+  if (from == null) {
+    raise "no FROM line in ${path}"
+  }
+  from!.trimPrefix("FROM ").trimSpace.split(" ")[0]!
+}
+
+# The module settings a project can override, as `pyproject.toml` keys.
+let settingsKeys: [String!]! {
+  ["group", "args"]
+}
+
+# The `[tool.typesafe_daggerverse.tach]` table of a `pyproject.toml`, empty when it has none.
+#
+# A key the table leaves out keeps the module's setting. A key that is no
+# setting is an error, so a typo doesn't pass for a setting left at its default.
+let settingsTable(pyproject: String!): Map[Decoded!]! {
+  let manifest = TOML.decode(pyproject) :: Map[Decoded!]!
+  let tool = (manifest["tool"] :: Map[Decoded!]) ?? [:]
+  let settings = (tool["typesafe_daggerverse"] :: Map[Decoded!]) ?? [:]
+  let table = (settings["tach"] :: Map[Decoded!]) ?? [:]
+  let unknown = table.keys.reject { key => settingsKeys.contains(key) }
+  if (!unknown.isEmpty) {
+    raise "[tool.typesafe_daggerverse.tach]: ${unknown.join(", ")} is no setting; the settings are ${settingsKeys.join(", ")}"
+  }
+  table
+}
+
+# The version of `tool` a `uv.lock` resolves for its root project's dependency `group`, or null when the group has none.
+#
+# The root project is the one at the lock's directory. The group's entry
+# names a version only when the lock holds more than one of the tool;
+# otherwise there's just the one.
+let lockedVersion(lock: String!, group: String!, tool: String!): String {
+  let packages = ((TOML.decode(lock) :: Map[Decoded!]!)["package"] :: [Map[Decoded!]!]) ?? []
+  let root = packages.find { package =>
+    let source = (package["source"] :: Map[Decoded!]) ?? [:]
+    (source["editable"] :: String) == "." or (source["virtual"] :: String) == "."
+  }
+  if (root == null) {
+    return null
+  }
+  let groups = (root!["dev-dependencies"] :: Map[[Map[Decoded!]!]!]) ?? [:]
+  let dependency = (groups[group] ?? []).find { dependency => (dependency["name"] :: String) == tool }
+  if (dependency == null) {
+    return null
+  }
+  let version = dependency!["version"] :: String
+  if (version != null) {
+    return version
+  }
+  let versions = packages.filter { package => (package["name"] :: String) == tool }.map { package => package["version"] :: String! }
+  if (versions.length != 1) {
+    raise "the lock holds ${versions.length} ${tool} versions and the '${group}' group names none"
+  }
+  versions[0]!
+}
+
+# text without its SGR (color) escape sequences, `ESC [ <digits and ;> m`.
+let stripColors(text: String!): String! {
+  let pieces = text.split("\u001b[")
+  pieces.dropFirst.reduce(pieces[0]!) { stripped, piece =>
+    let parameters = piece.split("").takeWhile { char => "0123456789;".contains(char) }.join("")
+    let rest = piece.trimPrefix(parameters)
+    if (rest.hasPrefix("m")) {
+      stripped + rest.trimPrefix("m")
+    } else {
+      stripped + "\u001b[" + piece
+    }
+  }
+}

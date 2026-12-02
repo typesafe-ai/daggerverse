@@ -114,14 +114,6 @@ clients = ["./uv"]
 [sdks.go.scopes.pyrefly.settings]
 targetVersion = "v1.0.0-beta.30"
 
-[sdks.go.scopes.tach]
-is-module = true
-name = "tach"
-clients = ["./pyproject"]
-
-[sdks.go.scopes.tach.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.go.scopes.ty]
 is-module = true
 name = "ty"
@@ -146,5 +138,9 @@ is-module = true
 is-module = true
 
 [sdks.dang.scopes.deptry]
+is-module = true
+clients = ["./pyproject"]
+
+[sdks.dang.scopes.tach]
 is-module = true
 clients = ["./pyproject"]
