@@ -1,4 +1,4 @@
-# The module is written in Go; this project only builds its docs site.
+# The module is written in Dang; this project only builds its docs site.
 [project]
 name = "pyproject-docs"
 version = "0.1.0"

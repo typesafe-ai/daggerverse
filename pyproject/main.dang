@@ -1,0 +1,541 @@
+"""
+Discovers the Python projects and workspaces in a Dagger workspace.
+
+A project is a directory holding a `pyproject.toml`; a workspace is a
+directory holding a workspace marker (`uv.lock` or `pylock.toml` by
+default). Each comes with the scoped source it needs, so tools built on
+this load one project's files instead of the whole repository.
+
+Learn more in the [docs](https://daggerverse.docs.typesafe.ai/pyproject/).
+"""
+type Pyproject {
+  let projectItems: [PyprojectProject!]!
+  let workspaceItems: [PyprojectWorkspace!]!
+
+  """
+  Discovers the Python projects and workspaces in a Dagger workspace.
+
+  A project is a directory holding a `pyproject.toml`; a workspace is a
+  directory holding a workspace marker (`uv.lock` or `pylock.toml` by
+  default). Each comes with the scoped source it needs, so tools built on
+  this load one project's files instead of the whole repository.
+
+  Learn more in the [docs](https://daggerverse.docs.typesafe.ai/pyproject/).
+  """
+  new(
+    """
+    A Dagger workspace detected from the current working directory or constructed from a Directory.
+    """
+    ws: Workspace!,
+    """
+    Glob patterns of project and workspace roots to leave out, e.g. `**/tests/_packages/**`. Excluded projects still bound the projects around them and still count as dependencies.
+    """
+    exclude: [String!]! = [],
+    """
+    File names that make a directory a workspace, e.g. `pylock.prod.toml` for a named PEP 751 lock.
+    """
+    workspaceMarkers: [String!]! = ["uv.lock", "pylock.toml"],
+  ) {
+    # Discovery reads only the manifests and markers: load them, less gitignored files, in one call.
+    let found = load(ws, (["pyproject.toml"] + workspaceMarkers).map { name => "**/" + name }, sourceExclude)
+    let manifestFiles = found.glob("**/pyproject.toml")
+    # Fetched concurrently: a selection on a list projects its elements in parallel.
+    let manifestTexts = manifestFiles.map { file => found.file(file) }.{{ contents }}
+    let texts = manifestFiles
+      .map { file, i => {{ dir: directoryOf(file), text: manifestTexts[i]!.contents }} }
+      .reduce([:]) { acc, manifest => acc.with(manifest.dir, manifest.text) }
+    let lockfiles = workspaceMarkers.reduce([:]) { acc, name =>
+      found.glob("**/" + name).reduce(acc) { markers, file =>
+        let dir = directoryOf(file)
+        markers.with(dir, ((markers[dir] ?? []) + [name]).sort)
+      }
+    }
+    let projectPaths = texts.keys.sort
+    let workspacePaths = lockfiles.keys.sort
+
+    let isProject(p: String!): Boolean! {
+      texts.has(p)
+    }
+
+    # Every manifest is parsed up front, its error kept back: a malformed
+    # `pyproject.toml` only fails discovery when something reads it, as
+    # `manifests[p] ?? parseManifest(p, texts[p]!)` raises the error again then.
+    let manifests = projectPaths.reduce([:]) { acc, p => acc.with(p, parseManifest(p, texts[p]!) rescue null) }
+
+    # The projects a workspace root installs as members, the root project first.
+    #
+    # A uv workspace (`[tool.uv.workspace]`) has the root plus every project
+    # below it matching `members` and not `exclude`, as uv decides. Any other
+    # workspace has just its root project, or none for a bare lockfile.
+    let membersOf: Map[[String!]!]! = [:]
+    let memberPaths(root: String!): [String!]! {
+      let cached = membersOf[root]
+      if (cached != null) {
+        return cached!
+      }
+      let members = if (!isProject(root)) {
+        []
+      } else {
+        let m = manifests[root] ?? parseManifest(root, texts[root]!)
+        if (m.members == null) {
+          [root]
+        } else {
+          [root] + projectPaths.filter { p =>
+            let rel = if (root == ".") { p } else { p.trimPrefix(root + "/") }
+            p != root and under(p, root) and matches(rel, m.members!) and !matches(rel, m.memberExclude)
+          }
+        }
+      }
+      membersOf = membersOf.with(root, members)
+      members
+    }
+
+    # The deepest workspace that has the project at p as a member, or null when none does.
+    let workspaceRoot(p: String!): String {
+      workspacePaths
+        .filter { w => under(p, w) and memberPaths(w).contains(p) }
+        .sortBy { w => depth(w) }
+        .takeLast[0]
+    }
+
+    # The root-relative paths the project at p depends on through `[tool.uv.sources]`.
+    #
+    # As in uv, a source only applies to a package the project declares as a
+    # dependency; an entry for anything else is ignored. A uv workspace member
+    # inherits the root's sources, overridden per package by its own.
+    # `{ workspace = true }` names a member of the same workspace. Paths above
+    # the workspace root can't be loaded and are left out; paths that don't
+    # exist stay in, and simply load nothing.
+    let directDependencies(p: String!): [String!]! {
+      let m = manifests[p] ?? parseManifest(p, texts[p]!)
+      let workspace = workspaceRoot(p)
+      let root = if (workspace == null) { null } else { manifests[workspace!] ?? parseManifest(workspace!, texts[workspace!]!) }
+      let inherited = if (root != null and workspace! != p and root!.members != null) { root!.sources } else { [:] }
+      let members = if (workspace == null) {
+        [:]
+      } else {
+        memberPaths(workspace!).reduce([:]) { acc, member =>
+          let name = (manifests[member] ?? parseManifest(member, texts[member]!)).name
+          if (name == null) { acc } else { acc.with(normalizeName(name!), member) }
+        }
+      }
+      let sources = inherited.merge(m.sources)
+      sources.keys
+        .filter { name => m.dependencies.contains(name) }
+        .flatMap { name =>
+          let source = sources[name]!
+          let member = members[name]
+          let workspaceMember = if (source.workspace and member != null) { [member!] } else { [] }
+          source.paths + workspaceMember
+        }
+        .reject { dependency => dependency == p or escapes(dependency) }
+        .uniq
+    }
+
+    # Every local dependency of the project at p, transitively, without p itself.
+    let closures: Map[[String!]!]! = [:]
+    let closure(p: String!): [String!]! {
+      let cached = closures[p]
+      if (cached != null) {
+        return cached!
+      }
+      let seen: [String!]! = []
+      let pending = [p]
+      loop {
+        if (pending.isEmpty) {
+          break
+        }
+        let current = pending.takeLast[0]!
+        pending = pending.dropLast
+        directDependencies(current).each { dependency =>
+          if (!seen.contains(dependency) and dependency != p) {
+            seen += [dependency]
+            if (isProject(dependency)) {
+              pending += [dependency]
+            }
+          }
+        }
+      }
+      let sorted = seen.sort
+      closures = closures.with(p, sorted)
+      sorted
+    }
+
+    # The topmost projects nested in a loaded tree that hold nothing in loaded.
+    #
+    # A project's files are its own, so a tree loaded for one project leaves
+    # out every project nested in it that isn't needed. That keeps a monorepo
+    # root's source from carrying every project below it, and its digest from
+    # changing with theirs.
+    let unrelatedNested(loaded: [String!]!): [String!]! {
+      topmost(projectPaths.filter { p =>
+        loaded.any { t => under(p, t) } and !loaded.any { t => under(t, p) }
+      })
+    }
+
+    # Include and exclude patterns loading root and needed from the workspace root.
+    let loads(root: String!, needed: [String!]!): {{include: [String!]!, exclude: [String!]!}}! {
+      let sortedNeeded = needed.uniq.sort
+      {{
+        include: (tree(root) + sortedNeeded.flatMap { p => tree(p) }).uniq,
+        exclude: sourceExclude + unrelatedNested([root] + sortedNeeded).flatMap { p => tree(p) },
+      }}
+    }
+
+    let projects: Map[PyprojectProject!]! = [:]
+    let project(p: String!): PyprojectProject! {
+      let cached = projects[p]
+      if (cached != null) {
+        return cached!
+      }
+      let m = manifests[p] ?? parseManifest(p, texts[p]!)
+      let dependencies = closure(p)
+      let workspace = workspaceRoot(p)
+      let patterns = loads(p, dependencies)
+      let nested = topmost(projectPaths.filter { q => q != p and under(q, p) })
+      let filesExclude = sourceExclude + nested.flatMap { q => tree(q) }
+      let pyprojectPath = join(p, "pyproject.toml")
+      let item = PyprojectProject(
+        path: p,
+        name: m.name,
+        generated: m.generated,
+        workspace: workspace,
+        nested: nested,
+        localDependencies: dependencies.filter { dependency => isProject(dependency) },
+        include: patterns.include,
+        exclude: patterns.exclude,
+        filesInclude: tree(p),
+        filesExclude: filesExclude,
+        pyprojectFile: load(ws, [pyprojectPath], []).file(pyprojectPath),
+        filesDir: load(ws, tree(p), filesExclude),
+        sourceDir: load(ws, patterns.include, patterns.exclude),
+      )
+      projects = projects.with(p, item)
+      item
+    }
+
+    let workspace(p: String!): PyprojectWorkspace! {
+      let members = memberPaths(p)
+      let dependencies = members.flatMap { member => closure(member) }.uniq.sort.reject { dependency => members.contains(dependency) }
+      let patterns = loads(p, members + dependencies)
+      let localDependencies = dependencies.filter { dependency => isProject(dependency) }
+      let markers = lockfiles[p] ?? []
+      let manifestInclude = (
+        markers.map { name => join(p, name) }
+        + [join(p, "uv.toml")]
+        + (members + localDependencies).flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
+        + projectPaths
+          .filter { q => q != p and under(p, q) }
+          .flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
+        # A path source that isn't a project is an archive (or a directory uv
+        # builds with a legacy backend): resolution needs the whole thing.
+        + dependencies.reject { dependency => isProject(dependency) }.flatMap { dependency => tree(dependency) }
+      ).uniq
+      PyprojectWorkspace(
+        path: p,
+        lockfiles: markers,
+        members: members,
+        localDependencies: localDependencies,
+        memberItems: members.map { member => project(member) },
+        include: patterns.include,
+        exclude: patterns.exclude,
+        manifestInclude: manifestInclude,
+        manifestExclude: sourceExclude,
+        sourceDir: load(ws, patterns.include, patterns.exclude),
+        manifestsDir: load(ws, manifestInclude, sourceExclude),
+      )
+    }
+
+    self.workspaceItems = workspacePaths.reject { p => matches(p, exclude) }.map { p => workspace(p) }
+    self.projectItems = projectPaths.reject { p => matches(p, exclude) }.map { p => project(p) }
+    self
+  }
+
+  """
+  Every Python project in the workspace, less those matching `exclude`.
+  """
+  projects: PyprojectProjects! {
+    PyprojectProjects(paths: projectItems.map { item => item.path }, items: projectItems)
+  }
+
+  """
+  Every workspace in the workspace, less those matching `exclude`.
+  """
+  workspaces: PyprojectWorkspaces! {
+    PyprojectWorkspaces(paths: workspaceItems.map { item => item.path }, items: workspaceItems)
+  }
+
+  """
+  The projects `projects` holds, in one call.
+
+  Listing a collection gets each item with its own call; use this to read
+  every project at once.
+  """
+  projectList: [PyprojectProject!]! {
+    projectItems
+  }
+
+  """
+  The workspaces `workspaces` holds, in one call.
+
+  Listing a collection gets each item with its own call; use this to read
+  every workspace at once.
+  """
+  workspaceList: [PyprojectWorkspace!]! {
+    workspaceItems
+  }
+
+  """
+  The path and load patterns of every project and workspace, as JSON, in one call.
+
+  Reading them off `projectList` and `workspaceList` takes a call per field of
+  every item. The object holds `projects` (each with `path`, `include`,
+  `exclude`, `filesInclude` and `filesExclude`) and `workspaces` (each with
+  `path`, `members`, `localDependencies`, `include`, `exclude`,
+  `manifestInclude` and `manifestExclude`), named as the fields they copy.
+  """
+  layout: String! {
+    toString(JSON.encode({{
+      projects: projectItems.map { p =>
+        {{
+          path: p.path,
+          include: p.include,
+          exclude: p.exclude,
+          filesInclude: p.filesInclude,
+          filesExclude: p.filesExclude,
+        }}
+      },
+      workspaces: workspaceItems.map { w =>
+        {{
+          path: w.path,
+          members: w.members,
+          localDependencies: w.localDependencies,
+          include: w.include,
+          exclude: w.exclude,
+          manifestInclude: w.manifestInclude,
+          manifestExclude: w.manifestExclude,
+        }}
+      },
+    }}))
+  }
+}
+
+"""
+A Python project: a directory holding a `pyproject.toml`.
+
+Every file belongs to the deepest project containing it, so a project's own
+files stop at the projects nested inside it (`nested`).
+"""
+type PyprojectProject {
+  """
+  Project root, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+  """
+  `[project].name`, or null for a project without one.
+  """
+  name: String
+  """
+  Whether Dagger generated this project (`[tool.dagger] generated`), such as a module's `sdk/` or `clients/*`.
+  """
+  generated: Boolean!
+  """
+  Root of the workspace that installs this project as a member, or null when none does.
+  """
+  workspace: String
+  """
+  Roots of the topmost projects nested inside this one, whose files are their own.
+  """
+  nested: [String!]!
+  """
+  Roots of the projects this one depends on through `[tool.uv.sources]` (path and workspace sources, transitively), wherever they live.
+  """
+  localDependencies: [String!]!
+  """
+  Glob patterns of what `source` loads: the project and its local dependencies.
+  """
+  include: [String!]!
+  """
+  Glob patterns `source` leaves out: caches, virtualenvs, build output and unrelated nested projects.
+  """
+  exclude: [String!]!
+  """
+  Glob patterns of what `files` loads: the project's tree.
+  """
+  filesInclude: [String!]!
+  """
+  Glob patterns `files` leaves out: caches, virtualenvs, build output and the projects nested inside.
+  """
+  filesExclude: [String!]!
+
+  # What the functions return, loaded lazily from the workspace `new` was given.
+  let pyprojectFile: File!
+  let filesDir: Directory!
+  let sourceDir: Directory!
+
+  """
+  This project's `pyproject.toml`.
+  """
+  pyproject: File! {
+    pyprojectFile
+  }
+
+  """
+  The files this project owns, at their workspace-root-relative paths.
+
+  Its tree less the projects nested in it, caches, virtualenvs, build
+  output and gitignored files. This is what a tool that works on one
+  project's own code, such as a linter, should see.
+  """
+  files: Directory! {
+    filesDir
+  }
+
+  """
+  What building or installing this project reads, at its workspace-root-relative paths.
+
+  The project's own files and those of its local dependencies, so a path
+  source like `../lib` resolves when the directory is mounted as the
+  workspace root. Projects nested inside those trees that none of them
+  needs are left out, as are caches, virtualenvs, build output and
+  gitignored files.
+  """
+  source: Directory! {
+    sourceDir
+  }
+}
+
+"""
+Python projects, keyed by root.
+"""
+type PyprojectProjects @collection {
+  """
+  Project roots, relative to the workspace root.
+  """
+  paths: [String!]! @keys
+
+  let items: [PyprojectProject!]!
+
+  """
+  The project rooted at `path`.
+  """
+  project(
+    """
+    Project root (holding pyproject.toml), relative to the workspace root. `.` for the root.
+    """
+    path: String!,
+  ): PyprojectProject! @get {
+    let item = items.find { item => item.path == path }
+    if (item == null) {
+      raise "no project at '${path}'"
+    }
+    item!
+  }
+}
+
+"""
+A workspace: a directory holding a workspace marker, such as a lockfile.
+
+It is the environment root that installs its members and their local
+dependencies. A uv workspace's members are the projects its
+`[tool.uv.workspace]` selects; any other workspace has its root project
+alone, or none for a bare lockfile.
+"""
+type PyprojectWorkspace {
+  """
+  Workspace root, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+  """
+  Workspace markers found at the root, e.g. `uv.lock`.
+  """
+  lockfiles: [String!]!
+  """
+  Roots of the member projects, the root project first.
+  """
+  members: [String!]!
+  """
+  Roots of the projects the members depend on through path sources, outside the membership.
+  """
+  localDependencies: [String!]!
+  """
+  Glob patterns of what `source` loads: every member and their local dependencies.
+  """
+  include: [String!]!
+  """
+  Glob patterns `source` leaves out: caches, virtualenvs, build output and unrelated nested projects.
+  """
+  exclude: [String!]!
+  """
+  Glob patterns of what `manifests` loads: lockfiles, `uv.toml`, `pyproject.toml` and `.python-version`.
+  """
+  manifestInclude: [String!]!
+  """
+  Glob patterns `manifests` leaves out.
+  """
+  manifestExclude: [String!]!
+
+  let memberItems: [PyprojectProject!]!
+  # What the functions return, loaded lazily from the workspace `new` was given.
+  let sourceDir: Directory!
+  let manifestsDir: Directory!
+
+  """
+  This workspace's member projects.
+  """
+  projects: PyprojectProjects! {
+    PyprojectProjects(paths: members, items: memberItems)
+  }
+
+  """
+  What building or installing this workspace reads, at its workspace-root-relative paths.
+
+  Every member's files and those of their local dependencies, wherever
+  they live. Projects nested inside those trees that none of them needs
+  are left out, as are caches, virtualenvs, build output and gitignored
+  files.
+  """
+  source: Directory! {
+    sourceDir
+  }
+
+  """
+  What resolving this workspace's dependencies reads, and nothing else.
+
+  The markers (lockfiles), `uv.toml`, and every member's and local
+  dependency's `pyproject.toml` and `.python-version`, at their
+  workspace-root-relative paths. A source edit changes none of them, so
+  a dependency layer built from this stays cached across source edits.
+  """
+  manifests: Directory! {
+    manifestsDir
+  }
+}
+
+"""
+Python workspaces, keyed by root.
+"""
+type PyprojectWorkspaces @collection {
+  """
+  Workspace roots, relative to the workspace root.
+  """
+  paths: [String!]! @keys
+
+  let items: [PyprojectWorkspace!]!
+
+  """
+  The workspace rooted at `path`.
+  """
+  workspace(
+    """
+    Workspace root (holding a workspace marker), relative to the workspace root.
+    """
+    path: String!,
+  ): PyprojectWorkspace! @get {
+    let item = items.find { item => item.path == path }
+    if (item == null) {
+      raise "no workspace at '${path}'"
+    }
+    item!
+  }
+}

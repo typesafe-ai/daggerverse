@@ -119,13 +119,6 @@ source = "github.com/dagger/go-sdk@ba5311328432266ccffb5e20a450766ff4231b89"
 [sdks.go]
 module = "go-sdk"
 
-[sdks.go.scopes.pyproject]
-is-module = true
-name = "pyproject"
-
-[sdks.go.scopes.pyproject.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.go.scopes.pyrefly]
 is-module = true
 name = "pyrefly"
@@ -152,3 +145,12 @@ targetVersion = "v1.0.0-beta.30"
 
 [modules.dagger-skill]
 source = "dagger.io/skill"
+
+[modules.dang-sdk]
+source = "github.com/dagger/dang-sdk@6dde4a9ca2cb598bf281ba36778d2428ad53aa48"
+
+[sdks.dang]
+module = "dang-sdk"
+
+[sdks.dang.scopes.pyproject]
+is-module = true
