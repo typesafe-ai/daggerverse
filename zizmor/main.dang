@@ -1,0 +1,162 @@
+"""
+Static analysis for GitHub Actions security.
+
+`fix` is a generator: `dagger generate` applies zizmor's fixes, and
+`dagger check --generated` fails while it would change a file. It also
+fails on findings zizmor can't fix.
+"""
+type Zizmor {
+  """
+  Container with zizmor installed.
+  """
+  ctr: Container!
+
+  """
+  Source tree: the workspace's `.github` directory, less `exclude` and gitignored files.
+  """
+  source: Directory!
+
+  """
+  Which fixes `fix` applies.
+  """
+  fixMode: FixMode!
+
+  """
+  Sensitivity level: regular, pedantic, or auditor.
+  """
+  persona: String!
+
+  """
+  Minimum severity to report (e.g. low, medium, high).
+  """
+  minSeverity: String
+
+  """
+  Minimum confidence to report (e.g. low, medium, high).
+  """
+  minConfidence: String
+
+  """
+  GitHub token for online audits. Without it, zizmor runs in offline mode.
+  """
+  githubToken: Secret
+
+  new(
+    ws: Workspace!,
+    """
+    Container with zizmor installed. Defaults to the official ghcr.io/zizmorcore/zizmor image.
+    """
+    ctr: Container = null,
+    """
+    zizmor image tag (only used when ctr is not provided). Defaults to the tag in `images/zizmor/Dockerfile`.
+    """
+    version: String = null,
+    """
+    Which fixes `fix` applies.
+    """
+    fixMode: FixMode! = FixMode.SAFE,
+    """
+    Sensitivity level: regular, pedantic, or auditor.
+    """
+    persona: String! = "regular",
+    """
+    Minimum severity to report (e.g. low, medium, high).
+    """
+    minSeverity: String = null,
+    """
+    Minimum confidence to report (e.g. low, medium, high).
+    """
+    minConfidence: String = null,
+    """
+    GitHub token for online audits. Without it, zizmor runs in offline mode.
+    """
+    githubToken: Secret = null,
+    """
+    Glob patterns of workspace paths that are not uploaded to the Dagger engine.
+    """
+    exclude: [String!]! = [],
+  ) {
+    self.ctr = if (ctr != null) {
+      ctr!
+    } else {
+      let image = pinnedImage("zizmor")
+      let tag = image.split(":").takeLast[0]!
+      container.from(if (version != null) { image.trimSuffix(":" + tag) + ":" + version! } else { image })
+    }
+    # The workspace gets a new cache key on every run, and so does everything
+    # loaded from it. Re-loading the source as a workspace of its own keys it
+    # by its contents, so zizmor reruns only when a file changes.
+    self.source = ws.directory("/", include: [".github/**"], exclude: exclude, gitignore: true).asWorkspace.directory("/")
+    self.fixMode = fixMode
+    self.persona = persona
+    self.minSeverity = minSeverity
+    self.minConfidence = minConfidence
+    self.githubToken = githubToken
+    self
+  }
+
+  """
+  Fix GitHub Actions security issues with `zizmor --fix`.
+
+  Fails when findings zizmor can't fix remain. A workspace without a
+  `.github` directory has nothing to fix.
+  """
+  fix: Changeset! @generate {
+    # zizmor fails when it collects no inputs.
+    if (source.entries.isEmpty) {
+      return directory.changes(directory)
+    }
+    let base = ctr.withWorkdir("/work").withMountedDirectory("/work", source)
+    let authed = if (githubToken != null) {
+      base.withSecretVariable("GH_TOKEN", githubToken!)
+    } else {
+      base.withEnvVariable("ZIZMOR_OFFLINE", "true")
+    }
+    let fixed = authed
+      .withExec(args(["--fix=${fixFlag(fixMode)}", "--no-exit-codes"]))
+      # Audit the fixed workflows: only the findings left fail.
+      .withExec(args([]))
+      .directory("/work")
+    directory.withDirectory(".", fixed).changes(directory.withDirectory(".", source))
+  }
+
+  # The zizmor command line, with `extra` flags, over the working directory.
+  let args(extra: [String!]!): [String!]! {
+    let severity = if (minSeverity != null) { ["--min-severity=${minSeverity!}"] } else { [] }
+    let confidence = if (minConfidence != null) { ["--min-confidence=${minConfidence!}"] } else { [] }
+    ["zizmor", "--format=plain", "--persona=${persona}"] + extra + severity + confidence + ["."]
+  }
+}
+
+"""
+Which fixes to apply.
+"""
+enum FixMode {
+  # Only apply fixes that are guaranteed to preserve workflow behavior.
+  SAFE
+  # Only apply fixes that may change workflow behavior.
+  UNSAFE_ONLY
+  # Apply all available fixes.
+  ALL
+}
+
+# The `--fix` value of a fix mode.
+let fixFlag(mode: FixMode!): String! {
+  if (mode == FixMode.UNSAFE_ONLY) {
+    "unsafe-only"
+  } else if (mode == FixMode.ALL) {
+    "all"
+  } else {
+    "safe"
+  }
+}
+
+# The image reference in this module's `images/<name>/Dockerfile`, which Dependabot keeps current.
+let pinnedImage(name: String!): String! {
+  let path = "images/${name}/Dockerfile"
+  let from = currentModule.source.file(path).contents.split("\n").find { line => line.hasPrefix("FROM ") }
+  if (from == null) {
+    raise "no FROM line in ${path}"
+  }
+  from!.trimPrefix("FROM ").trimSpace.split(" ")[0]!
+}

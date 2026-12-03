@@ -40,16 +40,12 @@ _TARGET = _Target(name=NAME, ref=REF, pin=PIN)
 
 
 class ZizmorFixMode(_Enum):
-    """ Which fixes to apply.  """
 
-    ALL = 'all'
-    """Apply all available fixes."""
+    ALL = 'ALL'
 
-    SAFE = 'safe'
-    """Only apply fixes that are guaranteed to preserve workflow behavior."""
+    SAFE = 'SAFE'
 
-    UNSAFE_ONLY = 'unsafe-only'
-    """Only apply fixes that may change workflow behavior."""
+    UNSAFE_ONLY = 'UNSAFE_ONLY'
 
 
 class Zizmor(_Type):
@@ -77,11 +73,6 @@ class Zizmor(_Type):
 
     async def fix_mode(self) -> ZizmorFixMode:
         """Which fixes `fix` applies.
-
-        Returns
-        -------
-        ZizmorFixMode
-             Which fixes to apply.
 
         Raises
         ------
@@ -202,7 +193,7 @@ class Zizmor(_Type):
         return Directory(_ctx)
 
 
-def zizmor(ws: Workspace, *, ctr: Container | None = None, version: str = '1.33.1', fix_mode: ZizmorFixMode = ZizmorFixMode.SAFE, persona: str = 'regular', min_severity: str | None = None, min_confidence: str | None = None, github_token: Secret | None = None, exclude: list[str] | None = None, session: _Session | None = None,) -> Zizmor:
+def zizmor(ws: Workspace, *, ctr: Container | None = None, version: str | None = None, fix_mode: ZizmorFixMode | None = None, persona: str | None = None, min_severity: str | None = None, min_confidence: str | None = None, github_token: Secret | None = None, exclude: list[str] | None = None, session: _Session | None = None,) -> Zizmor:
     """
     Static analysis for GitHub Actions security.
 
@@ -213,13 +204,12 @@ def zizmor(ws: Workspace, *, ctr: Container | None = None, version: str = '1.33.
     Parameters
     ----------
     ws:
-        A Dagger workspace detected from the current working directory or
-        constructed from a Directory.
     ctr:
         Container with zizmor installed. Defaults to the official
         ghcr.io/zizmorcore/zizmor image.
     version:
-        zizmor image tag (only used when ctr is not provided).
+        zizmor image tag (only used when ctr is not provided). Defaults to
+        the tag in `images/zizmor/Dockerfile`.
     fix_mode:
         Which fixes `fix` applies.
     persona:
@@ -239,12 +229,12 @@ def zizmor(ws: Workspace, *, ctr: Container | None = None, version: str = '1.33.
         raise _type_error("zizmor", "ws", ws, "Workspace")
     if not (ctr is None or isinstance(ctr, Container)):
         raise _type_error("zizmor", "ctr", ctr, "Container | None")
-    if not (isinstance(version, str)):
-        raise _type_error("zizmor", "version", version, "str")
-    if not (isinstance(fix_mode, ZizmorFixMode)):
-        raise _type_error("zizmor", "fix_mode", fix_mode, "ZizmorFixMode")
-    if not (isinstance(persona, str)):
-        raise _type_error("zizmor", "persona", persona, "str")
+    if not (version is None or isinstance(version, str)):
+        raise _type_error("zizmor", "version", version, "str | None")
+    if not (fix_mode is None or isinstance(fix_mode, ZizmorFixMode)):
+        raise _type_error("zizmor", "fix_mode", fix_mode, "ZizmorFixMode | None")
+    if not (persona is None or isinstance(persona, str)):
+        raise _type_error("zizmor", "persona", persona, "str | None")
     if not (min_severity is None or isinstance(min_severity, str)):
         raise _type_error("zizmor", "min_severity", min_severity, "str | None")
     if not (min_confidence is None or isinstance(min_confidence, str)):
@@ -252,17 +242,17 @@ def zizmor(ws: Workspace, *, ctr: Container | None = None, version: str = '1.33.
     if not (github_token is None or isinstance(github_token, Secret)):
         raise _type_error("zizmor", "github_token", github_token, "Secret | None")
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
-        raise _type_error("zizmor", "exclude", exclude, "list[str]")
+        raise _type_error("zizmor", "exclude", exclude, "list[str] | None")
     _args = [
         _Arg("ws", ws),
         _Arg("ctr", ctr, None),
-        _Arg("version", version, '1.33.1'),
-        _Arg("fixMode", fix_mode, ZizmorFixMode.SAFE),
-        _Arg("persona", persona, 'regular'),
+        _Arg("version", version, None),
+        _Arg("fixMode", fix_mode, None),
+        _Arg("persona", persona, None),
         _Arg("minSeverity", min_severity, None),
         _Arg("minConfidence", min_confidence, None),
         _Arg("githubToken", github_token, None),
-        _Arg("exclude", [] if exclude is None else exclude, []),
+        _Arg("exclude", exclude, None),
     ]
     return _client_root(Zizmor, _TARGET, "zizmor", _args, session=session)
 
