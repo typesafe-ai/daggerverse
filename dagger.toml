@@ -71,12 +71,6 @@ clients = ["./pyproject"]
 [sdks.python.scopes.uv.settings]
 targetVersion = "v1.0.0-beta.30"
 
-[sdks.python.scopes.zizmor]
-is-module = true
-
-[sdks.python.scopes.zizmor.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.python.scopes.zensical]
 is-module = true
 clients = ["./uv"]
@@ -144,3 +138,6 @@ clients = ["./pyproject"]
 [sdks.dang.scopes.tach]
 is-module = true
 clients = ["./pyproject"]
+
+[sdks.dang.scopes.zizmor]
+is-module = true
