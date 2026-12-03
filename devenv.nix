@@ -35,7 +35,6 @@ in {
   # https://devenv.sh/packages/
   packages = [
     dagger
-    pkgs.pinact
     pkgs.zizmor
     pkgs.prek
     pkgs.git-cliff
