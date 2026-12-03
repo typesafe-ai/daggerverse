@@ -47,7 +47,7 @@ exclude = ["**/tests/_packages/**"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
-source = "github.com/dagger/python-sdk@77d60725487175f3b7ad96b0dead5e8bdc798aad"
+source = "github.com/dagger/python-sdk@566ab9a0ad384ac135546e66e506bd1e825e0bc2"
 
 [sdks.python]
 module = "python-sdk"
@@ -56,27 +56,27 @@ module = "python-sdk"
 is-module = true
 
 [sdks.python.scopes.github.settings]
-targetVersion = "v1.0.0-beta.30"
+targetVersion = "v1.0.0-beta.31"
 
 [sdks.python.scopes.uv]
 is-module = true
 clients = ["./pyproject"]
 
 [sdks.python.scopes.uv.settings]
-targetVersion = "v1.0.0-beta.30"
+targetVersion = "v1.0.0-beta.31"
 
 [sdks.python.scopes.".dagger"]
 clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
 is-module = true
 
 [sdks.python.scopes.".dagger".settings]
-targetVersion = "v1.0.0-beta.30"
+targetVersion = "v1.0.0-beta.31"
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir"]
 is-module = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir".settings]
-targetVersion = "v1.0.0-beta.30"
+targetVersion = "v1.0.0-beta.31"
 
 [modules.pyproject]
 source = "pyproject"
