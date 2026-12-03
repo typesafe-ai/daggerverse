@@ -40,15 +40,15 @@ _TARGET = _Target(name=NAME, ref=REF, pin=PIN)
 class Twingate(_Type):
     """ Twingate HTTP CONNECT proxy as a Dagger service.  """
 
-    def bind_proxy(self, ctr: Container, *, alias: str = 'twingate', port: int = 3170, set_proxy_env_vars: bool = True,) -> Container:
+    def bind_proxy(self, ctr: Container, *, alias: str | None = None, port: int | None = None, set_proxy_env_vars: bool | None = None,) -> Container:
         """
         Bind the Twingate proxy to a container.
 
-        If `set_proxy_env_vars` is True, it also sets common env vars
+        If `setProxyEnvVars` is true, it also sets common env vars
         (both lowercase and uppercase for maximum compatibility):
-            - http_proxy / HTTP_PROXY
-            - https_proxy / HTTPS_PROXY
-            - no_proxy / NO_PROXY = localhost,127.0.0.1
+          - http_proxy / HTTP_PROXY
+          - https_proxy / HTTPS_PROXY
+          - no_proxy / NO_PROXY = localhost,127.0.0.1
 
         Parameters
         ----------
@@ -62,17 +62,17 @@ class Twingate(_Type):
         """
         if not (isinstance(ctr, Container)):
             raise _type_error("Twingate.bind_proxy", "ctr", ctr, "Container")
-        if not (isinstance(alias, str)):
-            raise _type_error("Twingate.bind_proxy", "alias", alias, "str")
-        if not (isinstance(port, int)):
-            raise _type_error("Twingate.bind_proxy", "port", port, "int")
-        if not (isinstance(set_proxy_env_vars, bool)):
-            raise _type_error("Twingate.bind_proxy", "set_proxy_env_vars", set_proxy_env_vars, "bool")
+        if not (alias is None or isinstance(alias, str)):
+            raise _type_error("Twingate.bind_proxy", "alias", alias, "str | None")
+        if not (port is None or isinstance(port, int)):
+            raise _type_error("Twingate.bind_proxy", "port", port, "int | None")
+        if not (set_proxy_env_vars is None or isinstance(set_proxy_env_vars, bool)):
+            raise _type_error("Twingate.bind_proxy", "set_proxy_env_vars", set_proxy_env_vars, "bool | None")
         _args = [
             _Arg("ctr", ctr),
-            _Arg("alias", alias, 'twingate'),
-            _Arg("port", port, 3170),
-            _Arg("setProxyEnvVars", set_proxy_env_vars, True),
+            _Arg("alias", alias, None),
+            _Arg("port", port, None),
+            _Arg("setProxyEnvVars", set_proxy_env_vars, None),
         ]
         _ctx = self._select("bindProxy", _args)
         return Container(_ctx)
@@ -111,13 +111,13 @@ class Twingate(_Type):
         _ctx = self._select("id", _args)
         return await _ctx.execute(str)
 
-    def service(self, *, port: int = 3170) -> Service:
+    def service(self, *, port: int | None = None) -> Service:
         """
         Start the Twingate client as an HTTP proxy service (userspace mode).
 
         Returns a long-running service listening on the given port.
-        Bind it to a container with `bind_proxy`, or manually via
-        `Container.with_service_binding` + `https_proxy`
+        Bind it to a container with `bindProxy`, or manually via
+        `Container.withServiceBinding` + `https_proxy`.
 
         Learn more [here](https://www.twingate.com/docs/linux-userspace-
         networking).
@@ -127,10 +127,10 @@ class Twingate(_Type):
         port:
             Port the HTTP proxy listens on.
         """
-        if not (isinstance(port, int)):
-            raise _type_error("Twingate.service", "port", port, "int")
+        if not (port is None or isinstance(port, int)):
+            raise _type_error("Twingate.service", "port", port, "int | None")
         _args = [
-            _Arg("port", port, 3170),
+            _Arg("port", port, None),
         ]
         _ctx = self._select("service", _args)
         return Service(_ctx)
@@ -142,7 +142,7 @@ class Twingate(_Type):
         return Secret(_ctx)
 
 
-def twingate(service_key: Secret, *, version: str = '2026.324.7275', session: _Session | None = None,) -> Twingate:
+def twingate(service_key: Secret, *, version: str | None = None, session: _Session | None = None,) -> Twingate:
     """
     Twingate HTTP CONNECT proxy as a Dagger service.
 
@@ -151,15 +151,16 @@ def twingate(service_key: Secret, *, version: str = '2026.324.7275', session: _S
     service_key:
         Twingate service key JSON for headless authentication.
     version:
-        twingate/client image tag.
+        twingate/client image tag. Defaults to the tag in
+        `images/twingate/Dockerfile`.
     """
     if not (isinstance(service_key, Secret)):
         raise _type_error("twingate", "service_key", service_key, "Secret")
-    if not (isinstance(version, str)):
-        raise _type_error("twingate", "version", version, "str")
+    if not (version is None or isinstance(version, str)):
+        raise _type_error("twingate", "version", version, "str | None")
     _args = [
         _Arg("serviceKey", service_key),
-        _Arg("version", version, '2026.324.7275'),
+        _Arg("version", version, None),
     ]
     return _client_root(Twingate, _TARGET, "twingate", _args, session=session)
 

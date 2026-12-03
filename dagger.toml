@@ -58,12 +58,6 @@ is-module = true
 [sdks.python.scopes.github.settings]
 targetVersion = "v1.0.0-beta.30"
 
-[sdks.python.scopes.twingate]
-is-module = true
-
-[sdks.python.scopes.twingate.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.python.scopes.uv]
 is-module = true
 clients = ["./pyproject"]
@@ -140,4 +134,7 @@ is-module = true
 clients = ["./pyproject"]
 
 [sdks.dang.scopes.zizmor]
+is-module = true
+
+[sdks.dang.scopes.twingate]
 is-module = true
