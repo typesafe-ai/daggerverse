@@ -1,0 +1,247 @@
+"""
+Build [Zensical](https://zensical.org) docs sites.
+
+Every directory with a `zensical.toml` is a docs site. Each builds in the
+environment of the uv workspace that holds it, with the dependency groups
+and extras set by `groups` and `extras`, so docs plugins that import the
+project (e.g. an API reference) find it installed. When the docs directory
+is a workspace member's own, that member's package is installed.
+"""
+type Zensical {
+  let items: [ZensicalProject!]!
+
+  """
+  Discover the docs sites: one per `zensical.toml` outside `exclude`.
+
+  Only the `zensical.toml`, `pyproject.toml` and `.gitignore` files are read.
+
+  A site overrides `groups`, `extras` and `strict` in the
+  `[tool.typesafe_daggerverse.zensical]` table of the `pyproject.toml` next
+  to its `zensical.toml`.
+  """
+  new(
+    ws: Workspace!,
+    """
+    uv dependency groups to install for the build. They must provide `zensical`. Defaults to `docs`.
+    """
+    groups: [String!] = null,
+    """
+    Extras of the docs' package to install for the build.
+    """
+    extras: [String!] = null,
+    """
+    Glob patterns of workspace paths that are not uploaded to the Dagger engine.
+    """
+    # Never uploaded. No `.gitignore` lists `.git`; caches, virtualenvs and build
+    # output are left to the gitignore filter.
+    exclude: [String!]! = ["**/.git"],
+    """
+    Fail the build on warnings, such as broken links (`zensical build --strict`).
+    """
+    strict: Boolean! = true,
+    """
+    Container the uv workspace's environment is built on, e.g. one carrying private index credentials. Defaults to the uv module's Debian uv image.
+    """
+    baseContainer: Container = null,
+  ) {
+    let discovered = ws.directory("/", include: ["**/zensical.toml", "**/pyproject.toml", "**/.gitignore"], exclude: exclude, gitignore: true)
+    let workspaces = uv(ws: ws, exclude: exclude).workspaces.keys
+    self.items = discovered.glob("**/zensical.toml").map { config => Path(config).parent.string }.sort.map { path =>
+      let workspace = enclosingWorkspace(path, workspaces)
+      let pyproject = discovered.file(Path(path).join(Path("pyproject.toml")).string).contents rescue null
+      let manifest = if (pyproject == null) { null } else { (TOML.decode(pyproject!) :: Map[Decoded!]!) rescue null }
+      let own = if (manifest == null) { [:] } else { settingsTable(manifest!) }
+      # The docs live in a workspace member: build that member, not the root's package.
+      let name = if (manifest == null) { null } else { table(manifest!, "project")["name"] :: String }
+      ZensicalProject(
+        path: path,
+        workspace: workspace,
+        ws: ws,
+        exclude: exclude,
+        packages: if (workspace != null and path != workspace! and name != null) { [name!] } else { [] },
+        groups: (own["groups"] :: [String!]) ?? groups ?? ["docs"],
+        extras: (own["extras"] :: [String!]) ?? extras ?? [],
+        strict: (own["strict"] :: Boolean) ?? strict,
+        baseContainer: baseContainer,
+      )
+    }
+    self
+  }
+
+  """
+  Every Zensical docs site in the workspace.
+  """
+  projects: ZensicalProjects! {
+    ZensicalProjects(paths: items.map { item => item.path }, items: items)
+  }
+}
+
+"""
+Every Zensical docs site in the workspace, keyed by its path.
+
+`check` runs once per site, so each site is its own check that can be
+selected or skipped on its own.
+"""
+type ZensicalProjects @collection {
+  """
+  Directories holding a `zensical.toml`, relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let items: [ZensicalProject!]!
+
+  """
+  The docs site at `path`.
+  """
+  project(path: String!): ZensicalProject! @get {
+    let item = items.find { item => item.path == path }
+    if (item == null) {
+      raise "no zensical.toml at '${path}'"
+    }
+    item!
+  }
+}
+
+"""
+One Zensical docs site: a directory with a `zensical.toml`.
+"""
+type ZensicalProject {
+  """
+  Directory holding the `zensical.toml`, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  """
+  Path of the uv workspace (uv.lock) the docs build syncs, or none if no workspace holds the docs.
+  """
+  workspace: String
+
+  let ws: Workspace!
+  let exclude: [String!]!
+  let packages: [String!]!
+  let groups: [String!]!
+  let extras: [String!]!
+  let strict: Boolean!
+  let baseContainer: Container
+
+  """
+  Build the docs with `zensical build` and return the generated site directory.
+  """
+  site(
+    """
+    Clear zensical's build cache before building (`zensical build --clean`).
+    """
+    clean: Boolean! = false,
+  ): Directory! {
+    let flags = (if (clean) { ["--clean"] } else { [] }) + (if (strict) { ["--strict"] } else { [] })
+    let built = environment
+      .withExec(["zensical", "build", "--config-file", "zensical.toml"] + flags)
+      .sync rescue {
+        e: GraphQLError! => raise failure(e)
+      }
+    built.directory(Path(docsPath).join(Path("site")).string)
+  }
+
+  """
+  Build the docs and fail on any error (any warning too, unless `strict` is off).
+  """
+  check: Void @check {
+    site.sync
+    null
+  }
+
+  # The docs directory in the uv workspace's environment.
+  let docsPath: String! {
+    if (workspace == null) {
+      raise "no uv workspace (uv.lock) holds the docs at '${path}'"
+    }
+    let ws = workspace!
+    let relative = if (ws == ".") { path } else if (path == ws) { "." } else { path.trimPrefix(ws + "/") }
+    Path(builder.container.workdir).join(Path(relative)).string
+  }
+
+  let builder: UvWorkspaceBuilder! {
+    uv(ws: ws, exclude: exclude)
+      .workspace(workspace!)
+      .builder(baseContainer: baseContainer, extras: extras, groups: groups, packages: packages)
+      .withDependencies
+  }
+
+  # The uv workspace's environment with the docs sources, working in the docs directory.
+  #
+  # zensical's build cache is a cache volume, one per site, so a rebuild after
+  # a docs change reuses what the previous build cached. It's shared, as
+  # zensical's cache tolerates concurrent builds: entries are checked against
+  # a hash of their inputs, and unreadable ones are recomputed.
+  let environment: Container! {
+    let docs = docsPath
+    let config = ws.file(Path(path).join(Path("zensical.toml")).string)
+    let project = table(TOML.decode(config.contents) :: Map[Decoded!]!, "project")
+    let siteName = (project["site_name"] :: String) ?? path
+    let docsDir = (project["docs_dir"] :: String) ?? "docs"
+    let customDir = table(project, "theme")["custom_dir"] :: String
+    let withDocs = builder.container
+      .withFile(Path(docs).join(Path("zensical.toml")).string, config)
+      .withMountedCache(Path(docs).join(Path(".cache")).string, cacheVolume("zensical-${siteName}"))
+      .withDirectory(Path(docs).join(Path(docsDir)).string, source(docsDir))
+    let withTheme = if (customDir != null) {
+      withDocs.withDirectory(Path(docs).join(Path(customDir!)).string, source(customDir!))
+    } else {
+      withDocs
+    }
+    withTheme.withWorkdir(docs)
+  }
+
+  # The site's directory `dir`, relative to its `zensical.toml`.
+  let source(dir: String!): Directory! {
+    ws.directory(Path(path).join(Path(dir)).string, exclude: exclude, gitignore: true)
+  }
+
+  # Folds zensical's output into the error of a failed build, which otherwise
+  # reads just "exit code N": zensical reports broken links and missing pages
+  # on stdout or stderr.
+  let failure(error: GraphQLError!): String! {
+    let exec = JSON.decode(error.extensions) :: Map[Decoded!]!
+    if ((exec["_type"] :: String) != "EXEC_ERROR") {
+      raise error
+    }
+    let report = [exec["stdout"] :: String, exec["stderr"] :: String].map { stream => (stream ?? "").trimSpace }.reject { text => text.isEmpty }.uniq
+    let exitCode = exec["exitCode"] :: Int
+    let summary = "zensical build failed for ${path} (exit code ${exitCode})"
+    if (report.isEmpty) {
+      return summary
+    }
+    let detail = report.join("\n")
+    "${summary}:\n\n${detail}"
+  }
+}
+
+# The innermost uv workspace path holding path, or null when none does.
+let enclosingWorkspace(path: String!, workspaces: [String!]!): String {
+  workspaces
+    .filter { w => w == "." or path == w or path.hasPrefix(w + "/") }
+    .sortBy { w => if (w == ".") { 0 } else { w.split("/").length } }
+    .takeLast[0]
+}
+
+# The module settings a site can override, as `pyproject.toml` keys.
+let settingsKeys: [String!]! {
+  ["groups", "extras", "strict"]
+}
+
+# The `[tool.typesafe_daggerverse.zensical]` table of a decoded `pyproject.toml`.
+#
+# A key that is no setting is an error, so a typo doesn't pass for a setting left at its default.
+let settingsTable(manifest: Map[Decoded!]!): Map[Decoded!]! {
+  let own = table(table(table(manifest, "tool"), "typesafe_daggerverse"), "zensical")
+  let unknown = own.keys.reject { key => settingsKeys.contains(key) }
+  if (!unknown.isEmpty) {
+    raise "[tool.typesafe_daggerverse.zensical] has no setting ${unknown.join(", ")}; it takes ${settingsKeys.join(", ")}"
+  }
+  own
+}
+
+# The table under key, or an empty one when it is missing or no table.
+let table(data: Map[Decoded!]!, key: String!): Map[Decoded!]! {
+  (data[key] :: Map[Decoded!]) ?? [:]
+}

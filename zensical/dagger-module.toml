@@ -1,5 +1,9 @@
 name = "zensical"
+engineVersion = "v1.0.0-beta.30"
 
-[entrypoint]
-kind = "dang"
-source = "./sdk/entrypoint"
+[runtime]
+source = "dang"
+
+[[dependencies]]
+name = "uv"
+source = "../uv"
