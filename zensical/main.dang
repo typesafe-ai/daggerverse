@@ -44,21 +44,28 @@ type Zensical {
     """
     baseContainer: Container = null,
   ) {
-    let discovered = ws.directory("/", include: ["**/zensical.toml", "**/pyproject.toml", "**/.gitignore"], exclude: exclude, gitignore: true)
+    let discovered = ws.directory(
+      "/",
+      include: ["**/zensical.toml", "**/pyproject.toml", "**/.gitignore"],
+      exclude: exclude,
+      gitignore: true,
+    )
     let workspaces = uv(ws: ws, exclude: exclude).workspaces.keys
-    self.items = discovered.glob("**/zensical.toml").map { config => Path(config).parent.string }.sort.map { path =>
+    let paths = discovered.glob("**/zensical.toml").map { config => Path(config).parent.string }.sort
+    self.items = paths.map { path =>
       let workspace = enclosingWorkspace(path, workspaces)
-      let pyproject = discovered.file(Path(path).join(Path("pyproject.toml")).string).contents rescue null
+      let pyproject = discovered.file(join(path, "pyproject.toml")).contents rescue null
       let manifest = if (pyproject == null) { null } else { (TOML.decode(pyproject!) :: Map[Decoded!]!) rescue null }
       let own = if (manifest == null) { [:] } else { settingsTable(manifest!) }
-      # The docs live in a workspace member: build that member, not the root's package.
       let name = if (manifest == null) { null } else { table(manifest!, "project")["name"] :: String }
+      # The docs live in a workspace member: build that member, not the root's package.
+      let member = workspace != null and path != workspace! and name != null
       ZensicalProject(
         path: path,
         workspace: workspace,
         ws: ws,
         exclude: exclude,
-        packages: if (workspace != null and path != workspace! and name != null) { [name!] } else { [] },
+        packages: if (member) { [name!] } else { [] },
         groups: (own["groups"] :: [String!]) ?? groups ?? ["docs"],
         extras: (own["extras"] :: [String!]) ?? extras ?? [],
         strict: (own["strict"] :: Boolean) ?? strict,
@@ -139,7 +146,8 @@ type ZensicalProject {
       .sync rescue {
         e: GraphQLError! => raise failure(e)
       }
-    built.directory(Path(docsPath).join(Path("site")).string)
+    # Relative to the workdir, the docs directory.
+    built.directory("site")
   }
 
   """
@@ -155,9 +163,9 @@ type ZensicalProject {
     if (workspace == null) {
       raise "no uv workspace (uv.lock) holds the docs at '${path}'"
     }
-    let ws = workspace!
-    let relative = if (ws == ".") { path } else if (path == ws) { "." } else { path.trimPrefix(ws + "/") }
-    Path(builder.container.workdir).join(Path(relative)).string
+    let root = workspace!
+    let relative = if (root == ".") { path } else if (path == root) { "." } else { path.trimPrefix(root + "/") }
+    join(builder.container.workdir, relative)
   }
 
   let builder: UvWorkspaceBuilder! {
@@ -175,17 +183,17 @@ type ZensicalProject {
   # a hash of their inputs, and unreadable ones are recomputed.
   let environment: Container! {
     let docs = docsPath
-    let config = ws.file(Path(path).join(Path("zensical.toml")).string)
+    let config = ws.file(join(path, "zensical.toml"))
     let project = table(TOML.decode(config.contents) :: Map[Decoded!]!, "project")
     let siteName = (project["site_name"] :: String) ?? path
     let docsDir = (project["docs_dir"] :: String) ?? "docs"
     let customDir = table(project, "theme")["custom_dir"] :: String
     let withDocs = builder.container
-      .withFile(Path(docs).join(Path("zensical.toml")).string, config)
-      .withMountedCache(Path(docs).join(Path(".cache")).string, cacheVolume("zensical-${siteName}"))
-      .withDirectory(Path(docs).join(Path(docsDir)).string, source(docsDir))
+      .withFile(join(docs, "zensical.toml"), config)
+      .withMountedCache(join(docs, ".cache"), cacheVolume("zensical-${siteName}"))
+      .withDirectory(join(docs, docsDir), source(docsDir))
     let withTheme = if (customDir != null) {
-      withDocs.withDirectory(Path(docs).join(Path(customDir!)).string, source(customDir!))
+      withDocs.withDirectory(join(docs, customDir!), source(customDir!))
     } else {
       withDocs
     }
@@ -194,7 +202,7 @@ type ZensicalProject {
 
   # The site's directory `dir`, relative to its `zensical.toml`.
   let source(dir: String!): Directory! {
-    ws.directory(Path(path).join(Path(dir)).string, exclude: exclude, gitignore: true)
+    ws.directory(join(path, dir), exclude: exclude, gitignore: true)
   }
 
   # Folds zensical's output into the error of a failed build, which otherwise
@@ -205,7 +213,10 @@ type ZensicalProject {
     if ((exec["_type"] :: String) != "EXEC_ERROR") {
       raise error
     }
-    let report = [exec["stdout"] :: String, exec["stderr"] :: String].map { stream => (stream ?? "").trimSpace }.reject { text => text.isEmpty }.uniq
+    let report = [exec["stdout"] :: String, exec["stderr"] :: String]
+      .map { stream => (stream ?? "").trimSpace }
+      .reject { text => text.isEmpty }
+      .uniq
     let exitCode = exec["exitCode"] :: Int
     let summary = "zensical build failed for ${path} (exit code ${exitCode})"
     if (report.isEmpty) {
@@ -214,6 +225,11 @@ type ZensicalProject {
     let detail = report.join("\n")
     "${summary}:\n\n${detail}"
   }
+}
+
+# p under the directory base, normalized.
+let join(base: String!, p: String!): String! {
+  Path(base).join(Path(p)).string
 }
 
 # The innermost uv workspace path holding path, or null when none does.
