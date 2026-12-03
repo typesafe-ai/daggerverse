@@ -197,13 +197,13 @@ class TachProject(_Type):
         _ctx = self._select("version", _args)
         return await _ctx.execute(str)
 
-    async def workspace(self) -> str:
+    async def workspace(self) -> str | None:
         """Root of the uv workspace the project belongs to, whose uv.lock pins
-        its tach. Empty outside any.
+        its tach. Null outside any.
 
         Returns
         -------
-        str
+        str | None
             The `String` scalar type represents textual data, represented as
             UTF-8 character sequences. The String type is most often used by
             GraphQL to represent free-form human-readable text.
@@ -217,7 +217,7 @@ class TachProject(_Type):
         """
         _args: list[_Arg] = []
         _ctx = self._select("workspace", _args)
-        return await _ctx.execute(str)
+        return await _ctx.execute(str | None)
 
 
 class TachProjects(_Type):
@@ -311,13 +311,13 @@ class TachProjects(_Type):
 
 
 
-def tach(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev', args: list[str] | None = None, base_container: Container | None = None, session: _Session | None = None,) -> Tach:
+def tach(ws: Workspace, *, exclude: list[str] | None = None, group: str | None = None, args: list[str] | None = None, base_container: Container | None = None, session: _Session | None = None,) -> Tach:
     """
-    Discovers the Python projects with a `tach.toml`.
+    Check Python module boundaries with [tach](https://docs.gauge.sh).
 
-    A project overrides `group` and `args` in the
-    `[tool.typesafe_daggerverse.tach]`
-    table of its `pyproject.toml`.
+    Runs over the Python projects (`pyproject.toml`) whose root holds a
+    `tach.toml`. Each is checked with the tach version its uv workspace's
+    `uv.lock` locks, and each is its own check.
 
     Parameters
     ----------
@@ -340,8 +340,8 @@ def tach(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev',
         raise _type_error("tach", "ws", ws, "Workspace")
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
         raise _type_error("tach", "exclude", exclude, "list[str] | None")
-    if not (isinstance(group, str)):
-        raise _type_error("tach", "group", group, "str")
+    if not (group is None or isinstance(group, str)):
+        raise _type_error("tach", "group", group, "str | None")
     if not (args is None or (isinstance(args, list) and all(isinstance(_v0, str) for _v0 in args))):
         raise _type_error("tach", "args", args, "list[str] | None")
     if not (base_container is None or isinstance(base_container, Container)):
@@ -349,7 +349,7 @@ def tach(ws: Workspace, *, exclude: list[str] | None = None, group: str = 'dev',
     _args = [
         _Arg("ws", ws),
         _Arg("exclude", exclude, None),
-        _Arg("group", group, 'dev'),
+        _Arg("group", group, None),
         _Arg("args", args, None),
         _Arg("baseContainer", base_container, None),
     ]

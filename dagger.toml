@@ -52,13 +52,6 @@ source = "github.com/dagger/python-sdk@77d60725487175f3b7ad96b0dead5e8bdc798aad"
 [sdks.python]
 module = "python-sdk"
 
-[sdks.python.scopes.deptry]
-is-module = true
-clients = ["./pyproject"]
-
-[sdks.python.scopes.deptry.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.python.scopes.github]
 is-module = true
 
@@ -121,14 +114,6 @@ clients = ["./uv"]
 [sdks.go.scopes.pyrefly.settings]
 targetVersion = "v1.0.0-beta.30"
 
-[sdks.go.scopes.tach]
-is-module = true
-name = "tach"
-clients = ["./pyproject"]
-
-[sdks.go.scopes.tach.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.go.scopes.ty]
 is-module = true
 name = "ty"
@@ -151,3 +136,11 @@ is-module = true
 
 [sdks.dang.scopes.ruff]
 is-module = true
+
+[sdks.dang.scopes.deptry]
+is-module = true
+clients = ["./pyproject"]
+
+[sdks.dang.scopes.tach]
+is-module = true
+clients = ["./pyproject"]

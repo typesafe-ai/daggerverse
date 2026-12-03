@@ -1,10 +1,9 @@
 name = "tach"
-include = []
+engineVersion = "v1.0.0-beta.30"
 
-[entrypoint]
-kind = "dang"
-source = "./internal/dagger/entrypoint"
+[runtime]
+source = "dang"
 
 [[dependencies]]
-name = "go"
-source = "github.com/dagger/go@262b66dc9683ed6c2bcd55a8f5b85eff62b1c152"
+name = "pyproject"
+source = "../pyproject"

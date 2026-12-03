@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "files": {
-    "dagger.gen.go": "d6b24ef661c7000435b5ab423e525df0ffde3a764fcde3181b89624d8b51c438",
-    "pyproject.gen.go": "0e705503143d17b25ebceb7dae23336e0cf94363a0ecaa0f7337a33b66ebf232"
-  }
-}
