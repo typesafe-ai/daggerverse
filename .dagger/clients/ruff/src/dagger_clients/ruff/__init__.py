@@ -140,8 +140,6 @@ def ruff(ws: Workspace, *, ctr: Container | None = None, version: str | None = N
     Parameters
     ----------
     ws:
-        A Dagger workspace detected from the current working directory or
-        constructed from a Directory.
     ctr:
         Container with ruff installed. Defaults to the official
         ghcr.io/astral-sh/ruff image.
@@ -159,12 +157,12 @@ def ruff(ws: Workspace, *, ctr: Container | None = None, version: str | None = N
     if not (version is None or isinstance(version, str)):
         raise _type_error("ruff", "version", version, "str | None")
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
-        raise _type_error("ruff", "exclude", exclude, "list[str]")
+        raise _type_error("ruff", "exclude", exclude, "list[str] | None")
     _args = [
         _Arg("ws", ws),
         _Arg("ctr", ctr, None),
         _Arg("version", version, None),
-        _Arg("exclude", ['**/.git'] if exclude is None else exclude, ['**/.git']),
+        _Arg("exclude", exclude, None),
     ]
     return _client_root(Ruff, _TARGET, "ruff", _args, session=session)
 

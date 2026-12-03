@@ -65,12 +65,6 @@ is-module = true
 [sdks.python.scopes.github.settings]
 targetVersion = "v1.0.0-beta.30"
 
-[sdks.python.scopes.ruff]
-is-module = true
-
-[sdks.python.scopes.ruff.settings]
-targetVersion = "v1.0.0-beta.30"
-
 [sdks.python.scopes.twingate]
 is-module = true
 
@@ -153,4 +147,7 @@ source = "github.com/dagger/dang-sdk@6dde4a9ca2cb598bf281ba36778d2428ad53aa48"
 module = "dang-sdk"
 
 [sdks.dang.scopes.pyproject]
+is-module = true
+
+[sdks.dang.scopes.ruff]
 is-module = true
