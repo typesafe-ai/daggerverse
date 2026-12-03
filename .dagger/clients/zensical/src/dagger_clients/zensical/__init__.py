@@ -125,7 +125,10 @@ class ZensicalProject(_Type):
         return await _ctx.execute(str)
 
     async def path(self) -> str:
-        """Returns
+        """Directory holding the `zensical.toml`, relative to the workspace root.
+        `.` for the root.
+
+        Returns
         -------
         str
             The `String` scalar type represents textual data, represented as
@@ -143,7 +146,7 @@ class ZensicalProject(_Type):
         _ctx = self._select("path", _args)
         return await _ctx.execute(str)
 
-    def site(self, *, clean: bool = False) -> Directory:
+    def site(self, *, clean: bool | None = None) -> Directory:
         """
         Build the docs with `zensical build` and return the generated site
         directory.
@@ -154,16 +157,19 @@ class ZensicalProject(_Type):
             Clear zensical's build cache before building (`zensical build
             --clean`).
         """
-        if not (isinstance(clean, bool)):
-            raise _type_error("ZensicalProject.site", "clean", clean, "bool")
+        if not (clean is None or isinstance(clean, bool)):
+            raise _type_error("ZensicalProject.site", "clean", clean, "bool | None")
         _args = [
-            _Arg("clean", clean, False),
+            _Arg("clean", clean, None),
         ]
         _ctx = self._select("site", _args)
         return Directory(_ctx)
 
     async def workspace(self) -> str | None:
-        """Returns
+        """Path of the uv workspace (uv.lock) the docs build syncs, or none if no
+        workspace holds the docs.
+
+        Returns
         -------
         str | None
             The `String` scalar type represents textual data, represented as
@@ -273,23 +279,23 @@ class ZensicalProjects(_Type):
 
 
 
-def zensical(ws: Workspace, *, groups: list[str] | None = None, extras: list[str] | None = None, exclude: list[str] | None = None, strict: bool = True, base_container: Container | None = None, session: _Session | None = None,) -> Zensical:
+def zensical(ws: Workspace, *, groups: list[str] | None = None, extras: list[str] | None = None, exclude: list[str] | None = None, strict: bool | None = None, base_container: Container | None = None, session: _Session | None = None,) -> Zensical:
     """
-    Discover the docs sites: one per `zensical.toml` outside `exclude`.
+    Build [Zensical](https://zensical.org) docs sites.
 
-    Only the `zensical.toml`, `pyproject.toml` and `.gitignore` files are
-    read.
-
-    A site overrides `groups`, `extras` and `strict` in the
-    `[tool.typesafe_daggerverse.zensical]` table of the `pyproject.toml`
-    next
-    to its `zensical.toml`.
+    Every directory with a `zensical.toml` is a docs site. Each builds in
+    the
+    environment of the uv workspace that holds it, with the dependency
+    groups
+    and extras set by `groups` and `extras`, so docs plugins that import
+    the
+    project (e.g. an API reference) find it installed. When the docs
+    directory
+    is a workspace member's own, that member's package is installed.
 
     Parameters
     ----------
     ws:
-        A Dagger workspace detected from the current working directory or
-        constructed from a Directory.
     groups:
         uv dependency groups to install for the build. They must provide
         `zensical`. Defaults to `docs`.
@@ -313,17 +319,17 @@ def zensical(ws: Workspace, *, groups: list[str] | None = None, extras: list[str
     if not (extras is None or (isinstance(extras, list) and all(isinstance(_v0, str) for _v0 in extras))):
         raise _type_error("zensical", "extras", extras, "list[str] | None")
     if not (exclude is None or (isinstance(exclude, list) and all(isinstance(_v0, str) for _v0 in exclude))):
-        raise _type_error("zensical", "exclude", exclude, "list[str]")
-    if not (isinstance(strict, bool)):
-        raise _type_error("zensical", "strict", strict, "bool")
+        raise _type_error("zensical", "exclude", exclude, "list[str] | None")
+    if not (strict is None or isinstance(strict, bool)):
+        raise _type_error("zensical", "strict", strict, "bool | None")
     if not (base_container is None or isinstance(base_container, Container)):
         raise _type_error("zensical", "base_container", base_container, "Container | None")
     _args = [
         _Arg("ws", ws),
         _Arg("groups", groups, None),
         _Arg("extras", extras, None),
-        _Arg("exclude", ['**/.git'] if exclude is None else exclude, ['**/.git']),
-        _Arg("strict", strict, True),
+        _Arg("exclude", exclude, None),
+        _Arg("strict", strict, None),
         _Arg("baseContainer", base_container, None),
     ]
     return _client_root(Zensical, _TARGET, "zensical", _args, session=session)
