@@ -1,0 +1,101 @@
+"""
+Twingate HTTP CONNECT proxy as a Dagger service.
+"""
+type Twingate {
+  """
+  Twingate service key JSON for headless authentication.
+  """
+  serviceKey: Secret!
+
+  """
+  Container with the Twingate client installed.
+  """
+  ctr: Container!
+
+  new(
+    """
+    Twingate service key JSON for headless authentication.
+    """
+    serviceKey: Secret!,
+    """
+    twingate/client image tag. Defaults to the tag in `images/twingate/Dockerfile`.
+    """
+    version: String = null,
+  ) {
+    let image = pinnedImage("twingate")
+    let tag = image.split(":").takeLast[0]!
+    self.serviceKey = serviceKey
+    self.ctr = container.from(if (version != null) { image.trimSuffix(":" + tag) + ":" + version! } else { image })
+    self
+  }
+
+  """
+  Start the Twingate client as an HTTP proxy service (userspace mode).
+
+  Returns a long-running service listening on the given port.
+  Bind it to a container with `bindProxy`, or manually via
+  `Container.withServiceBinding` + `https_proxy`.
+
+  Learn more [here](https://www.twingate.com/docs/linux-userspace-networking).
+  """
+  service(
+    """
+    Port the HTTP proxy listens on.
+    """
+    port: Int! = 3170,
+  ): Service! {
+    ctr
+      .withMountedSecret("/etc/twingate/service_key.json", serviceKey)
+      .withExposedPort(port)
+      .asService(args: ["/usr/sbin/twingated", "--http-proxy", "0.0.0.0:${port}", "--tun", "off"])
+  }
+
+  """
+  Bind the Twingate proxy to a container.
+
+  If `setProxyEnvVars` is true, it also sets common env vars
+  (both lowercase and uppercase for maximum compatibility):
+    - http_proxy / HTTP_PROXY
+    - https_proxy / HTTPS_PROXY
+    - no_proxy / NO_PROXY = localhost,127.0.0.1
+  """
+  bindProxy(
+    """
+    Container to attach the Twingate proxy to.
+    """
+    ctr: Container!,
+    """
+    Hostname alias for the proxy service binding.
+    """
+    alias: String! = "twingate",
+    """
+    Port the HTTP proxy listens on.
+    """
+    port: Int! = 3170,
+    setProxyEnvVars: Boolean! = true,
+  ): Container! {
+    let bound = ctr.withServiceBinding(alias, service(port: port))
+    if (!setProxyEnvVars) {
+      return bound
+    }
+    let proxyUrl = "http://${alias}:${port}"
+    let noProxy = "localhost,127.0.0.1"
+    bound
+      .withEnvVariable("https_proxy", proxyUrl)
+      .withEnvVariable("HTTPS_PROXY", proxyUrl)
+      .withEnvVariable("http_proxy", proxyUrl)
+      .withEnvVariable("HTTP_PROXY", proxyUrl)
+      .withEnvVariable("no_proxy", noProxy)
+      .withEnvVariable("NO_PROXY", noProxy)
+  }
+}
+
+# The image reference in this module's `images/<name>/Dockerfile`, which Dependabot keeps current.
+let pinnedImage(name: String!): String! {
+  let path = "images/${name}/Dockerfile"
+  let from = currentModule.source.file(path).contents.split("\n").find { line => line.hasPrefix("FROM ") }
+  if (from == null) {
+    raise "no FROM line in ${path}"
+  }
+  from!.trimPrefix("FROM ").trimSpace.split(" ")[0]!
+}
