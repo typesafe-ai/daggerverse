@@ -113,6 +113,14 @@ class UvWorkspaceSource:
         Doc("Only what resolving the workspace reads: uv.lock, uv.toml and the members' pyproject.toml files."),
     ] = field()
 
+    lock_manifests: Annotated[
+        Directory,
+        Doc(
+            "`manifests`, plus the root pyproject.toml of any other uv workspace a path dependency is a "
+            "member of: `uv lock` reads it to resolve that member's workspace sources, installing doesn't."
+        ),
+    ] = field()
+
     # A field, not a function: reading it makes no call into the module.
     inputs_dir: Annotated[
         Directory,
@@ -309,7 +317,7 @@ class UvWorkspaceSource:
         fix with `uv lock --upgrade-package`, per `upgrade_strategy` and `audit_cooldown`. Returns
         the uv.lock (and, for cooldown exemptions, uv settings) changes.
 
-        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with the manifests (`uv lock --check`
+        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with `lock_manifests` (`uv lock --check`
         fails) is relocked first and returned up to date, with any upgrades on top.
 
         With `upgrade_strategy=SKIP` it only audits, and fails on any vulnerability.
@@ -318,25 +326,27 @@ class UvWorkspaceSource:
         vulnerabilities remain and none could be fixed, so its staleness check
         (`dagger check --generated`) passes only for a clean workspace.
 
-        The audit mounts only `manifests`, so a source edit leaves a clean workspace's
-        audit cached. Relocking mounts `inputs`: uv builds members with dynamic metadata.
-        Results are cached for an hour at most, as the vulnerability data and the
-        package indexes change under an unchanged uv.lock.
+        The audit mounts only `manifests`, and the lock check `lock_manifests`, so a source
+        edit leaves a clean workspace's audit cached. Relocking mounts `inputs`: uv builds
+        members with dynamic metadata, so the lock check falls back to `inputs` when it
+        fails without them. Results are cached for an hour at most, as the vulnerability
+        data and the package indexes change under an unchanged uv.lock; the lock check's,
+        which depend on neither, are kept until the manifests change.
         """
         if any(PurePosixPath(self.path).full_match(pattern) for pattern in self.audit_exclude):
             return self.manifests.changes(self.manifests)
         ws_dir = posixpath.join("/work", self.path)
         now = datetime.now(UTC)
-        base = (
+        image = (
             (
                 self.audit_base_container
                 or core().container().from_(debian_image_ref(uv_version or await self.uv_version()))
             )
-            .with_env_variable(_AUDIT_HOUR, now.strftime("%Y-%m-%dT%H"))
             .with_env_variable("UV_CACHE_DIR", _UV_CACHE_DIR)
             .with_mounted_cache(_UV_CACHE_DIR, self._uv_cache())
             .with_workdir(ws_dir)
         )
+        base = image.with_env_variable(_AUDIT_HOUR, now.strftime("%Y-%m-%dT%H"))
         audited = base.with_directory("/work", self.manifests)
         if self.upgrade_strategy is UpgradeStrategy.SKIP:
             await self._fail_audit(audited)
@@ -344,7 +354,7 @@ class UvWorkspaceSource:
         ctr = base.with_directory("/work", self.inputs_dir)
         # A uv.lock out of date with the manifests (e.g. a path dependency gained a
         # dependency) is relocked first, so the staleness check fails until it's generated.
-        refreshed = await self._refresh_lock(ctr)
+        refreshed = await self._refresh_lock(image, ctr)
         ctr = refreshed or ctr
         config = "uv.toml" if await self._uv_toml() is not None else "pyproject.toml"
         uv_toml = config == "uv.toml"
@@ -492,17 +502,26 @@ class UvWorkspaceSource:
         """Caps the `uv lock` runs in flight at `audit_concurrency`."""
         return asyncio.Semaphore(self.audit_concurrency)
 
-    async def _refresh_lock(self, ctr: Container) -> Container | None:
+    async def _refresh_lock(self, image: Container, ctr: Container) -> Container | None:
         """`ctr` with its uv.lock relocked to match the manifests, or `None` when it already does.
 
-        `uv lock --check` decides, so an up-to-date lock is never rewritten. Fails with uv's
-        error when the lock is out of date and `uv lock` can't resolve it either.
+        `uv lock --check` decides, so an up-to-date lock is never rewritten. It runs on
+        `lock_manifests` alone, so a source edit leaves it cached, and again on `inputs` only
+        when that fails: it also fails when uv has to build a local package with dynamic
+        dependencies. Both run `--offline` on `image`, without the audit's hourly expiry: an
+        up-to-date lock checks without the package indexes. Fails with uv's error when the
+        lock is out of date and `uv lock` can't resolve it either.
         """
-        checked = ctr.with_exec(["uv", "lock", "--check"], expect=ReturnType.ANY)
+        check = ["uv", "lock", "--check", "--offline"]
+        candidates = (
+            image.with_directory("/work", self.lock_manifests),
+            image.with_directory("/work", self.inputs_dir),
+        )
         locked = ctr.with_exec(["uv", "lock"], expect=ReturnType.ANY)
         async with self._lock_slots:
-            if await checked.exit_code() == 0:
-                return None
+            for candidate in candidates:
+                if await candidate.with_exec(check, expect=ReturnType.ANY).exit_code() == 0:
+                    return None
             exit_code = await locked.exit_code()
         if exit_code != 0:
             msg = f"uv.lock is out of date for {self.path} and `uv lock` failed (exit code {exit_code}):\n\n"

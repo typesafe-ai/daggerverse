@@ -85,8 +85,8 @@ class Pyproject(_Type):
         `exclude`, `filesInclude` and `filesExclude`) and `workspaces` (each
         with
         `path`, `members`, `localDependencies`, `include`, `exclude`,
-        `manifestInclude` and `manifestExclude`), named as the fields they
-        copy.
+        `manifestInclude`, `manifestExclude` and `lockInclude`), named as the
+        fields they copy.
 
         Returns
         -------
@@ -619,6 +619,33 @@ class PyprojectWorkspace(_Type):
         """
         _args: list[_Arg] = []
         _ctx = self._select("localDependencies", _args)
+        return await _ctx.execute(list[str])
+
+    async def lock_include(self) -> list[str]:
+        """Glob patterns of what locking reads, less `manifestExclude`:
+        `manifestInclude`, plus the root `pyproject.toml` of any other uv
+        workspace a local dependency is a member of.
+
+        uv reads that root to resolve its members' `{ workspace = true }` and
+        inherited sources. Installing from a lock doesn't, so it stays out of
+        `manifests`.
+
+        Returns
+        -------
+        list[str]
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("lockInclude", _args)
         return await _ctx.execute(list[str])
 
     async def lockfiles(self) -> list[str]:

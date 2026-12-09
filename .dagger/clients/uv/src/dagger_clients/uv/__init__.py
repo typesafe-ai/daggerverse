@@ -3899,8 +3899,8 @@ class UvWorkspaceSource(_Type):
         `audit_cooldown`. Returns
         the uv.lock (and, for cooldown exemptions, uv settings) changes.
 
-        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with the
-        manifests (`uv lock --check`
+        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with
+        `lock_manifests` (`uv lock --check`
         fails) is relocked first and returned up to date, with any upgrades on
         top.
 
@@ -3912,13 +3912,17 @@ class UvWorkspaceSource(_Type):
         vulnerabilities remain and none could be fixed, so its staleness check
         (`dagger check --generated`) passes only for a clean workspace.
 
-        The audit mounts only `manifests`, so a source edit leaves a clean
-        workspace's
-        audit cached. Relocking mounts `inputs`: uv builds members with
-        dynamic metadata.
-        Results are cached for an hour at most, as the vulnerability data and
-        the
-        package indexes change under an unchanged uv.lock.
+        The audit mounts only `manifests`, and the lock check
+        `lock_manifests`, so a source
+        edit leaves a clean workspace's audit cached. Relocking mounts
+        `inputs`: uv builds
+        members with dynamic metadata, so the lock check falls back to
+        `inputs` when it
+        fails without them. Results are cached for an hour at most, as the
+        vulnerability
+        data and the package indexes change under an unchanged uv.lock; the
+        lock check's,
+        which depend on neither, are kept until the manifests change.
 
         Parameters
         ----------
@@ -4137,6 +4141,15 @@ class UvWorkspaceSource(_Type):
         """
         _args: list[_Arg] = []
         _ctx = self._select("inputs", _args)
+        return Directory(_ctx)
+
+    def lock_manifests(self) -> Directory:
+        """`manifests`, plus the root pyproject.toml of any other uv workspace a
+        path dependency is a member of: `uv lock` reads it to resolve that
+        member's workspace sources, installing doesn't.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("lockManifests", _args)
         return Directory(_ctx)
 
     async def locked_packages(self) -> list[str]:

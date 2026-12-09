@@ -82,10 +82,13 @@ lockfile.
 - `projects()` is the collection of the members.
 - `source()` returns every member's files and their local dependencies'.
 - `manifests()` returns only what dependency resolution reads: the markers,
-  `uv.toml`, each member's and local dependency's `pyproject.toml` and
-  `.python-version`, and the root `pyproject.toml` of any other uv workspace
-  a local dependency is a member of. Build a dependency layer from it (e.g. `uv sync --frozen
+  `uv.toml`, and each member's and local dependency's `pyproject.toml` and
+  `.python-version`. Build a dependency layer from it (e.g. `uv sync --frozen
   --no-install-local`) and source edits leave that layer cached.
+- `lock_include` is `manifest_include` plus the root `pyproject.toml` of any
+  other uv workspace a local dependency is a member of: `uv lock` reads it to
+  resolve that member's workspace sources, while installing from the lock
+  doesn't, so it stays out of `manifests()`.
 
 ### Layout
 

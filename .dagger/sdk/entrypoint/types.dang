@@ -107,8 +107,8 @@ type ModuleTypes {
             .withDescription("Path sources resolve transitively, through cycles, by normalized name, and only for declared packages.")
         )
         .withFunction(
-          function("pyproject_dependency_workspace_manifests", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
-            .withDescription("A workspace's manifests hold the root `pyproject.toml` of the uv workspace a path dependency is a member of.\n\nuv reads it to resolve that member's `{ workspace = true }` sources.")
+          function("pyproject_dependency_workspace_lock_include", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`lock_include` holds the root `pyproject.toml` of the uv workspace a path dependency is a member of.\n\nuv reads it to resolve that member's `{ workspace = true }` sources; installing from the lock doesn't,\nso the manifests leave it out.")
         )
         .withFunction(
           function("pyproject_discovers_projects_and_workspaces", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

@@ -231,7 +231,6 @@ type Pyproject {
         markers.map { name => join(p, name) }
         + [join(p, "uv.toml")]
         + (members + localDependencies).flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
-        + dependencyWorkspaces.map { q => join(q, "pyproject.toml") }
         + projectPaths
           .filter { q => q != p and under(p, q) }
           .flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
@@ -239,6 +238,7 @@ type Pyproject {
         # builds with a legacy backend): resolution needs the whole thing.
         + dependencies.reject { dependency => isProject(dependency) }.flatMap { dependency => tree(dependency) }
       ).uniq
+      let lockInclude = (manifestInclude + dependencyWorkspaces.map { q => join(q, "pyproject.toml") }).uniq
       PyprojectWorkspace(
         path: p,
         lockfiles: markers,
@@ -249,6 +249,7 @@ type Pyproject {
         exclude: patterns.exclude,
         manifestInclude: manifestInclude,
         manifestExclude: sourceExclude,
+        lockInclude: lockInclude,
         sourceDir: load(ws, patterns.include, patterns.exclude),
         manifestsDir: load(ws, manifestInclude, sourceExclude),
       )
@@ -300,7 +301,8 @@ type Pyproject {
   every item. The object holds `projects` (each with `path`, `include`,
   `exclude`, `filesInclude` and `filesExclude`) and `workspaces` (each with
   `path`, `members`, `localDependencies`, `include`, `exclude`,
-  `manifestInclude` and `manifestExclude`), named as the fields they copy.
+  `manifestInclude`, `manifestExclude` and `lockInclude`), named as the
+  fields they copy.
   """
   layout: String! {
     toString(JSON.encode({{
@@ -322,6 +324,7 @@ type Pyproject {
           exclude: w.exclude,
           manifestInclude: w.manifestInclude,
           manifestExclude: w.manifestExclude,
+          lockInclude: w.lockInclude,
         }}
       },
     }}))
@@ -482,6 +485,12 @@ type PyprojectWorkspace {
   Glob patterns `manifests` leaves out.
   """
   manifestExclude: [String!]!
+  """
+  Glob patterns of what locking reads, less `manifestExclude`: `manifestInclude`, plus the root `pyproject.toml` of any other uv workspace a local dependency is a member of.
+
+  uv reads that root to resolve its members' `{ workspace = true }` and inherited sources. Installing from a lock doesn't, so it stays out of `manifests`.
+  """
+  lockInclude: [String!]!
 
   let memberItems: [PyprojectProject!]!
   # What the functions return, loaded lazily from the workspace `new` was given.

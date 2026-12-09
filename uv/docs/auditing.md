@@ -41,6 +41,10 @@ those of its path dependencies, wherever they live. An out-of-date lock is reloc
 `dagger check --generated` reports the workspace as stale until `dagger generate` writes
 it. With `upgradeStrategy` set to `SKIP`, `audit` never relocks and skips this check.
 
+The check reads only the `pyproject.toml` files and the lock, so editing source code leaves
+it cached, unless a local package has dynamic `dependencies`, which uv must build to read.
+It runs offline, so unlike the audit itself it isn't rerun every hour.
+
 For every vulnerable package that has a fixed release, `audit` attempts to re-lock it with
 [`uv lock --upgrade-package`](https://docs.astral.sh/uv/concepts/projects/sync/#upgrading-locked-package-versions). This may result in one of the following outcomes:
 

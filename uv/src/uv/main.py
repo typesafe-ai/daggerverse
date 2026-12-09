@@ -182,6 +182,7 @@ class Uv:
                 exclude=workspace["exclude"],
                 manifest_include=workspace["manifestInclude"],
                 manifest_exclude=workspace["manifestExclude"],
+                lock_include=workspace["lockInclude"],
                 projects=[layouts[root] for root in roots if root in layouts],
                 # `<root>/src/<module>` marks a project's src layout, including namespace and stub packages.
                 src_paths=[path for path in src_paths if _project_of_src_path(path) in roots],

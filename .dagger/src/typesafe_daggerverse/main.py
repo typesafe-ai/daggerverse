@@ -1597,7 +1597,7 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.pyproject_workspace_without_uv_table)
             tg.start_soon(_in_span, self.pyproject_dependency_resolution)
             tg.start_soon(_in_span, self.pyproject_workspace_sources)
-            tg.start_soon(_in_span, self.pyproject_dependency_workspace_manifests)
+            tg.start_soon(_in_span, self.pyproject_dependency_workspace_lock_include)
             tg.start_soon(_in_span, self.pyproject_unrelated_nested)
             tg.start_soon(_in_span, self.pyproject_nested_workspaces)
             tg.start_soon(_in_span, self.pyproject_layout)
@@ -2001,10 +2001,11 @@ print("LAYER_CACHE_OK")
         self._assert_equal(await projects.get("apps/api").local_dependencies(), ["vendor/b"])
 
     @function
-    async def pyproject_dependency_workspace_manifests(self) -> None:
-        """A workspace's manifests hold the root `pyproject.toml` of the uv workspace a path dependency is a member of.
+    async def pyproject_dependency_workspace_lock_include(self) -> None:
+        """`lock_include` holds the root `pyproject.toml` of the uv workspace a path dependency is a member of.
 
-        uv reads it to resolve that member's `{ workspace = true }` sources.
+        uv reads it to resolve that member's `{ workspace = true }` sources; installing from the lock doesn't,
+        so the manifests leave it out.
         """
         m = self._pyproject_manifest
         found = self._pyproject_of(
@@ -2019,11 +2020,11 @@ print("LAYER_CACHE_OK")
         )
         app = found.workspaces().get("app")
         self._assert_equal(await app.local_dependencies(), ["libs/a", "libs/b"])
-        if "libs/pyproject.toml" not in await app.manifest_include():
-            raise AssertionError("expected the dependency's workspace root pyproject.toml in the manifests")
+        extra = set(await app.lock_include()) - set(await app.manifest_include())
+        self._assert_equal(sorted(extra), ["libs/pyproject.toml"])
         self._assert_equal(
             sorted(await app.manifests().glob("**/pyproject.toml")),
-            ["app/pyproject.toml", "libs/a/pyproject.toml", "libs/b/pyproject.toml", "libs/pyproject.toml"],
+            ["app/pyproject.toml", "libs/a/pyproject.toml", "libs/b/pyproject.toml"],
         )
 
     @function
