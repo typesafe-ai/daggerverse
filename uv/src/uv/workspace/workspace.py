@@ -309,6 +309,9 @@ class UvWorkspaceSource:
         fix with `uv lock --upgrade-package`, per `upgrade_strategy` and `audit_cooldown`. Returns
         the uv.lock (and, for cooldown exemptions, uv settings) changes.
 
+        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with the manifests (`uv lock --check`
+        fails) is relocked first and returned up to date, with any upgrades on top.
+
         With `upgrade_strategy=SKIP` it only audits, and fails on any vulnerability.
 
         Keeps a relock only when it fixes some advisory, and fails with uv's report when
@@ -339,6 +342,10 @@ class UvWorkspaceSource:
             await self._fail_audit(audited)
             return self.manifests.changes(self.manifests)
         ctr = base.with_directory("/work", self.inputs_dir)
+        # A uv.lock out of date with the manifests (e.g. a path dependency gained a
+        # dependency) is relocked first, so the staleness check fails until it's generated.
+        refreshed = await self._refresh_lock(ctr)
+        ctr = refreshed or ctr
         config = "uv.toml" if await self._uv_toml() is not None else "pyproject.toml"
         uv_toml = config == "uv.toml"
 
@@ -390,7 +397,12 @@ class UvWorkspaceSource:
             ids = ", ".join(sorted(f"{v.package} {v.id}" for v in unfixed))
             logger.warning("uv audit: still vulnerable after upgrading %s: %s", self.path, ids)
         if not fixed:
-            return self.manifests.changes(self.manifests)
+            if refreshed is None:
+                return self.manifests.changes(self.manifests)
+            lock = posixpath.join(self.path, "uv.lock")
+            return self.manifests.with_file(lock, refreshed.file(posixpath.join(ws_dir, "uv.lock"))).changes(
+                self.manifests
+            )
 
         def relocked(name: str) -> File:
             return ctr.file(posixpath.join(ws_dir, name))
@@ -479,6 +491,23 @@ class UvWorkspaceSource:
     def _lock_slots(self) -> asyncio.Semaphore:
         """Caps the `uv lock` runs in flight at `audit_concurrency`."""
         return asyncio.Semaphore(self.audit_concurrency)
+
+    async def _refresh_lock(self, ctr: Container) -> Container | None:
+        """`ctr` with its uv.lock relocked to match the manifests, or `None` when it already does.
+
+        `uv lock --check` decides, so an up-to-date lock is never rewritten. Fails with uv's
+        error when the lock is out of date and `uv lock` can't resolve it either.
+        """
+        checked = ctr.with_exec(["uv", "lock", "--check"], expect=ReturnType.ANY)
+        locked = ctr.with_exec(["uv", "lock"], expect=ReturnType.ANY)
+        async with self._lock_slots:
+            if await checked.exit_code() == 0:
+                return None
+            exit_code = await locked.exit_code()
+        if exit_code != 0:
+            msg = f"uv.lock is out of date for {self.path} and `uv lock` failed (exit code {exit_code}):\n\n"
+            raise RuntimeError(msg + (await locked.stderr()).strip())
+        return locked
 
     async def _relock(self, ctr: Container, args: list[str]) -> Container | None:
         """`ctr` relocked with `uv lock *args`, or `None` when uv can't resolve that."""

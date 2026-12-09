@@ -35,6 +35,12 @@ For each workspace, `audit` runs [`uv audit --frozen`](https://docs.astral.sh/uv
 with vulnerability data from the public OSV service. That data changes under an unchanged
 `uv.lock`, so a result is cached for an hour at most.
 
+First, `audit` checks that `uv.lock` is up to date with the workspace's manifests
+([`uv lock --check`](https://docs.astral.sh/uv/reference/cli/#uv-lock--check)), including
+those of its path dependencies, wherever they live. An out-of-date lock is relocked, so
+`dagger check --generated` reports the workspace as stale until `dagger generate` writes
+it. With `upgradeStrategy` set to `SKIP`, `audit` never relocks and skips this check.
+
 For every vulnerable package that has a fixed release, `audit` attempts to re-lock it with
 [`uv lock --upgrade-package`](https://docs.astral.sh/uv/concepts/projects/sync/#upgrading-locked-package-versions). This may result in one of the following outcomes:
 

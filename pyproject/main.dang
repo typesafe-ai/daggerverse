@@ -219,11 +219,19 @@ type Pyproject {
       let dependencies = members.flatMap { member => closure(member) }.uniq.sort.reject { dependency => members.contains(dependency) }
       let patterns = loads(p, members + dependencies)
       let localDependencies = dependencies.filter { dependency => isProject(dependency) }
+      # The roots of the other uv workspaces the local dependencies are members
+      # of: uv reads a root's `pyproject.toml` to resolve its members'
+      # `{ workspace = true }` sources.
+      let dependencyWorkspaces = localDependencies.flatMap { dependency =>
+        let root = workspaceRoot(dependency)
+        if (root == null or root! == p) { [] } else { [root!] }
+      }
       let markers = lockfiles[p] ?? []
       let manifestInclude = (
         markers.map { name => join(p, name) }
         + [join(p, "uv.toml")]
         + (members + localDependencies).flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
+        + dependencyWorkspaces.map { q => join(q, "pyproject.toml") }
         + projectPaths
           .filter { q => q != p and under(p, q) }
           .flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }

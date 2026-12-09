@@ -3899,6 +3899,11 @@ class UvWorkspaceSource(_Type):
         `audit_cooldown`. Returns
         the uv.lock (and, for cooldown exemptions, uv settings) changes.
 
+        Unless `upgrade_strategy=SKIP`, a uv.lock out of date with the
+        manifests (`uv lock --check`
+        fails) is relocked first and returned up to date, with any upgrades on
+        top.
+
         With `upgrade_strategy=SKIP` it only audits, and fails on any
         vulnerability.
 

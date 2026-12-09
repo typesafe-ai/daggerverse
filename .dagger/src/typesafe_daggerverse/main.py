@@ -256,6 +256,7 @@ class TypesafeDaggerverse:
             tg.start_soon(_run, "audit_skip_upgrades", self.uv_audit_skip_upgrades)
             tg.start_soon(_run, "audit_respects_cooldown", self.uv_audit_respects_cooldown)
             tg.start_soon(_run, "audit_exempts_cooldown", self.uv_audit_exempts_cooldown)
+            tg.start_soon(_run, "audit_relocks_stale_lock", self.uv_audit_relocks_stale_lock)
             tg.start_soon(_run, "project_environment", self.uv_project_environment)
             tg.start_soon(
                 _run, "relocatable_venv_runs_in_fresh_container", self.uv_relocatable_venv_runs_in_fresh_container
@@ -422,6 +423,22 @@ class TypesafeDaggerverse:
         exemption = tomllib.loads(pyproject)["tool"]["uv"].get("exclude-newer-package", {}).get("urllib3")
         if exemption != "2026-09-15T19:29:37Z" or "UvAudit[dagger]:" not in pyproject:
             raise AssertionError(f"expected a marked urllib3 exemption at its upload time, got:\n{pyproject}")
+
+    @function
+    async def uv_audit_relocks_stale_lock(self) -> None:
+        """A uv.lock out of date with a path dependency in another uv workspace is relocked; an up-to-date one isn't.
+
+        `app` depends on `other/a`, whose workspace sibling `b` gained `six` after `app/uv.lock` was locked.
+        """
+        audit = uv(_fixture("uv/tests/_packages/stale-lock")).workspaces()
+        if not await audit.get("other").audit().is_empty():
+            raise AssertionError("expected no audit changes for the up-to-date workspace")
+        fixes = audit.get("app").audit()
+        if await fixes.modified_paths() != ["app/uv.lock"]:
+            raise AssertionError(f"expected only app/uv.lock to change, got {await fixes.modified_paths()}")
+        lock = await fixes.after().file("app/uv.lock").contents()
+        if "six" not in {package["name"] for package in tomllib.loads(lock)["package"]}:
+            raise AssertionError(f"expected the relocked uv.lock to lock six, got:\n{lock}")
 
     @function
     async def uv_audit_subset(self) -> None:
@@ -1580,6 +1597,7 @@ print("LAYER_CACHE_OK")
             tg.start_soon(_in_span, self.pyproject_workspace_without_uv_table)
             tg.start_soon(_in_span, self.pyproject_dependency_resolution)
             tg.start_soon(_in_span, self.pyproject_workspace_sources)
+            tg.start_soon(_in_span, self.pyproject_dependency_workspace_manifests)
             tg.start_soon(_in_span, self.pyproject_unrelated_nested)
             tg.start_soon(_in_span, self.pyproject_nested_workspaces)
             tg.start_soon(_in_span, self.pyproject_layout)
@@ -1981,6 +1999,32 @@ print("LAYER_CACHE_OK")
             await web.include(), ["apps/web", "apps/web/**", "libs/my_lib", "libs/my_lib/**", "vendor/a", "vendor/a/**"]
         )
         self._assert_equal(await projects.get("apps/api").local_dependencies(), ["vendor/b"])
+
+    @function
+    async def pyproject_dependency_workspace_manifests(self) -> None:
+        """A workspace's manifests hold the root `pyproject.toml` of the uv workspace a path dependency is a member of.
+
+        uv reads it to resolve that member's `{ workspace = true }` sources.
+        """
+        m = self._pyproject_manifest
+        found = self._pyproject_of(
+            {
+                "libs/pyproject.toml": self._pyproject_uv_workspace("libs", ["a", "b"]),
+                "libs/uv.lock": "",
+                "libs/a/pyproject.toml": m("a", "[tool.uv.sources]\nb = { workspace = true }\n", "b"),
+                "libs/b/pyproject.toml": m("b"),
+                "app/pyproject.toml": m("app", '[tool.uv.sources]\na = { path = "../libs/a" }\n', "a"),
+                "app/uv.lock": "",
+            }
+        )
+        app = found.workspaces().get("app")
+        self._assert_equal(await app.local_dependencies(), ["libs/a", "libs/b"])
+        if "libs/pyproject.toml" not in await app.manifest_include():
+            raise AssertionError("expected the dependency's workspace root pyproject.toml in the manifests")
+        self._assert_equal(
+            sorted(await app.manifests().glob("**/pyproject.toml")),
+            ["app/pyproject.toml", "libs/a/pyproject.toml", "libs/b/pyproject.toml", "libs/pyproject.toml"],
+        )
 
     @function
     async def pyproject_unrelated_nested(self) -> None:

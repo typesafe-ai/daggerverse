@@ -1,0 +1,30 @@
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[[package]]
+name = "a"
+version = "0.1.0"
+source = { editable = "../other/a" }
+dependencies = [
+    { name = "b" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "b", editable = "../other/b" }]
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "a" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "a", editable = "../other/a" }]
+
+[[package]]
+name = "b"
+version = "0.1.0"
+source = { editable = "../other/b" }
