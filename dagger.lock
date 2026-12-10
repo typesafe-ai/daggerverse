@@ -65,6 +65,7 @@
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.10-python3.13-trixie-slim"],"sha256:00e2b362982a5ce19eb3a51453ed76af92ccaaedccc0236fae83b27d994ae0f3"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.12-debian"],"sha256:44b2202c9b21eed067df7fb4e6c6feda87593a3e5df3f69490bb6066b151ab7a"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.12-python3.13-trixie-slim"],"sha256:71415039adbf7e27f8a6afcbe1905f20d564858e3e24eadaf83e2f9873e5f884"]
+["","oci-sha",["ghcr.io/astral-sh/uv:0.13.14-debian"],"sha256:42bef15d56c6447424a83dfa0ad97a4bd7e293225e1daf949956ad5c65aca0b9"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.14-python3.13-trixie-slim"],"sha256:46bc0916a30aded96609f43290be9dd00e74ebc6e9a6cb70adc021205b17641a"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.4"],"sha256:9f130421e930bfbdc563c00740466603f8723158e90297d07957c2294640262b"]
 ["","oci-sha",["ghcr.io/astral-sh/uv:0.13.6-debian"],"sha256:f09daa206efebee043d8e39ce5d71af377600e596fd22d504f7542a0886edc65"]
