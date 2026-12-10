@@ -1,8 +1,8 @@
 """
-Every Python check, from one module.
+Python checks from one module.
 
-Installs the checks and generators of the `ruff`, `uv`, `deptry`, `pyrefly`,
-`ty`, `tach` and `zensical` modules under one name. Each tool's settings are
+Installs the checks and generators of the `ruff`, `uv`, `deptry`, `ty`,
+`tach` and `zensical` modules under one name. Each tool's settings are
 this module's settings, prefixed with the tool's name, e.g. `deptryArgs` for
 deptry's `args`. `exclude` applies to every tool.
 
@@ -26,13 +26,6 @@ type Python {
   let deptryGroup: String!
   let deptryArgs: [String!]!
   let deptryBaseContainer: Container
-  let pyreflyExclude: [String!]!
-  let pyreflyGroups: [String!]!
-  let pyreflyExtras: [String!]!
-  let pyreflyAllExtras: Boolean!
-  let pyreflyNoInstallPackages: [String!]!
-  let pyreflyArgs: [String!]!
-  let pyreflyBaseContainer: Container
   let tyExclude: [String!]!
   let tyGroups: [String!]!
   let tyExtras: [String!]!
@@ -93,7 +86,7 @@ type Python {
     """
     uvAuditBaseContainer: Container = null,
     """
-    Cache volume for uv's cache, shared by uv, pyrefly and ty. Defaults to the uv module's `uv-cache`.
+    Cache volume for uv's cache, shared by uv and ty. Defaults to the uv module's `uv-cache`.
     """
     uvCache: CacheVolume = null,
     """
@@ -112,34 +105,6 @@ type Python {
     Container with uv, to install deptry into. Defaults to the official ghcr.io/astral-sh/uv image.
     """
     deptryBaseContainer: Container = null,
-    """
-    Glob patterns of uv workspace paths pyrefly leaves out, on top of `exclude`.
-    """
-    pyreflyExclude: [String!]! = [],
-    """
-    uv dependency groups to install for pyrefly on top of the default ones. The environment must provide `pyrefly`.
-    """
-    pyreflyGroups: [String!]! = [],
-    """
-    Extras to install for pyrefly when `pyreflyAllExtras` is off.
-    """
-    pyreflyExtras: [String!]! = [],
-    """
-    Install every extra for pyrefly.
-    """
-    pyreflyAllExtras: Boolean! = true,
-    """
-    Packages to leave out of pyrefly's environment. Their imports don't resolve.
-    """
-    pyreflyNoInstallPackages: [String!]! = [],
-    """
-    Additional arguments to pass to `pyrefly check`.
-    """
-    pyreflyArgs: [String!]! = [],
-    """
-    Container pyrefly's uv workspace environment is built on. Defaults to the uv module's Debian uv image.
-    """
-    pyreflyBaseContainer: Container = null,
     """
     Glob patterns of uv workspace paths ty leaves out, on top of `exclude`.
     """
@@ -221,13 +186,6 @@ type Python {
     self.deptryGroup = deptryGroup
     self.deptryArgs = deptryArgs
     self.deptryBaseContainer = deptryBaseContainer
-    self.pyreflyExclude = pyreflyExclude
-    self.pyreflyGroups = pyreflyGroups
-    self.pyreflyExtras = pyreflyExtras
-    self.pyreflyAllExtras = pyreflyAllExtras
-    self.pyreflyNoInstallPackages = pyreflyNoInstallPackages
-    self.pyreflyArgs = pyreflyArgs
-    self.pyreflyBaseContainer = pyreflyBaseContainer
     self.tyExclude = tyExclude
     self.tyGroups = tyGroups
     self.tyExtras = tyExtras
@@ -266,13 +224,6 @@ type Python {
   """
   deptry: PythonDeptryProjects! {
     PythonDeptryProjects(paths: deptryTool(self).projects.keys, python: self)
-  }
-
-  """
-  Every uv workspace pyrefly type checks.
-  """
-  pyrefly: PythonPyreflyWorkspaces! {
-    PythonPyreflyWorkspaces(paths: pyreflyTool(self).workspaces.keys, python: self)
   }
 
   """

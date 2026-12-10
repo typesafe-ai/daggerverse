@@ -139,4 +139,4 @@ clients = ["./uv"]
 [sdks.dang.scopes.python]
 is-module = true
 name = "python"
-clients = ["./ruff", "./uv", "./deptry", "./pyrefly", "./ty", "./tach", "./zensical"]
+clients = ["./ruff", "./uv", "./deptry", "./ty", "./tach", "./zensical"]

@@ -80,7 +80,7 @@
 
     ---
 
-    Every Python check above from one install: ruff, uv audit, deptry, pyrefly, ty, tach and zensical.
+    The Python checks above from one install: ruff, uv audit, deptry, ty, tach and zensical.
 
     ---
 

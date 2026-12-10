@@ -56,13 +56,12 @@ class PythonUpgradeStrategy(_Enum):
 
 
 class Python(_Type):
-    """ Every Python check, from one module.  Installs the checks and
-    generators of the `ruff`, `uv`, `deptry`, `pyrefly`, `ty`, `tach` and
-    `zensical` modules under one name. Each tool's settings are this
-    module's settings, prefixed with the tool's name, e.g. `deptryArgs`
-    for deptry's `args`. `exclude` applies to every tool.  Skip a tool's
-    checks in `dagger.toml`: `skip = ["tach"]` under
-    `[modules.python.check]`.  """
+    """ Python checks from one module.  Installs the checks and generators
+    of the `ruff`, `uv`, `deptry`, `ty`, `tach` and `zensical` modules
+    under one name. Each tool's settings are this module's settings,
+    prefixed with the tool's name, e.g. `deptryArgs` for deptry's `args`.
+    `exclude` applies to every tool.  Skip a tool's checks in
+    `dagger.toml`: `skip = ["tach"]` under `[modules.python.check]`.  """
 
     def deptry(self) -> "PythonDeptryProjects":
         """
@@ -99,14 +98,6 @@ class Python(_Type):
         _args: list[_Arg] = []
         _ctx = self._select("id", _args)
         return await _ctx.execute(str)
-
-    def pyrefly(self) -> "PythonPyreflyWorkspaces":
-        """
-        Every uv workspace pyrefly type checks.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("pyrefly", _args)
-        return PythonPyreflyWorkspaces(_ctx)
 
     def ruff(self) -> "PythonRuff":
         """
@@ -292,158 +283,6 @@ class PythonDeptryProjects(_Type):
 
     def with_(self, cb: _Callable[["PythonDeptryProjects"], "PythonDeptryProjects"]) -> "PythonDeptryProjects":
         """Call the provided callable with current PythonDeptryProjects.
-
-        This is useful for reusability and readability by not breaking the calling chain.
-        """
-        return cb(self)
-
-
-
-class PythonPyreflyWorkspace(_Type):
-    """ One uv workspace that pyrefly type checks.  """
-
-    def check(self) -> Check:
-        """
-        Type check this workspace with `pyrefly check`. Fails on any type
-        error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("check", _args)
-        return Check(_ctx)
-
-    async def id(self) -> str:
-        """A unique identifier for this PythonPyreflyWorkspace.
-
-        Note
-        ----
-        This is lazily evaluated, no operation is actually run.
-
-        Returns
-        -------
-        str
-            The `ID` scalar type represents a unique identifier, often used to
-            refetch an object or as key for a cache. The ID type appears in a
-            JSON response as a String; however, it is not intended to be
-            human-readable. When expected as an input type, any string (such
-            as `"4"`) or integer (such as `4`) input value will be accepted as
-            an ID.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("id", _args)
-        return await _ctx.execute(str)
-
-    async def path(self) -> str:
-        """Workspace root (holding uv.lock), relative to the workspace root. `.`
-        for the root.
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("path", _args)
-        return await _ctx.execute(str)
-
-
-class PythonPyreflyWorkspaces(_Type):
-    """ Every uv workspace pyrefly type checks, keyed by its root.  """
-
-    def get(self, key: str) -> PythonPyreflyWorkspace:
-        """
-        The uv workspace rooted at `path`.
-        """
-        if not (isinstance(key, str)):
-            raise _type_error("PythonPyreflyWorkspaces.get", "key", key, "str")
-        _args = [
-            _Arg("key", key),
-        ]
-        _ctx = self._select("get", _args)
-        return PythonPyreflyWorkspace(_ctx)
-
-    async def id(self) -> str:
-        """A unique identifier for this PythonPyreflyWorkspaces.
-
-        Note
-        ----
-        This is lazily evaluated, no operation is actually run.
-
-        Returns
-        -------
-        str
-            The `ID` scalar type represents a unique identifier, often used to
-            refetch an object or as key for a cache. The ID type appears in a
-            JSON response as a String; however, it is not intended to be
-            human-readable. When expected as an input type, any string (such
-            as `"4"`) or integer (such as `4`) input value will be accepted as
-            an ID.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("id", _args)
-        return await _ctx.execute(str)
-
-    async def keys(self) -> list[str]:
-        """Current keys, in author order.
-
-        Returns
-        -------
-        list[str]
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("keys", _args)
-        return await _ctx.execute(list[str])
-
-    async def list_(self) -> list[PythonPyreflyWorkspace]:
-        """Items in the same order as keys."""
-        _args: list[_Arg] = []
-        _ctx = self._select("list", _args)
-        return await _ctx.execute_object_list(PythonPyreflyWorkspace)
-
-    def subset(self, keys: list[str]) -> _Self:
-        """Select keys from this collection. Preserve author order."""
-        if not (isinstance(keys, list) and all(isinstance(_v0, str) for _v0 in keys)):
-            raise _type_error("PythonPyreflyWorkspaces.subset", "keys", keys, "list[str]")
-        _args = [
-            _Arg("keys", keys),
-        ]
-        _ctx = self._select("subset", _args)
-        return PythonPyreflyWorkspaces(_ctx)
-
-    def with_(self, cb: _Callable[["PythonPyreflyWorkspaces"], "PythonPyreflyWorkspaces"]) -> "PythonPyreflyWorkspaces":
-        """Call the provided callable with current PythonPyreflyWorkspaces.
 
         This is useful for reusability and readability by not breaking the calling chain.
         """
@@ -1108,14 +947,13 @@ class PythonZensicalProjects(_Type):
 
 
 
-def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Container | None = None, ruff_version: str | None = None, ruff_exclude: list[str] | None = None, uv_exclude: list[str] | None = None, uv_upgrade_strategy: PythonUpgradeStrategy | None = None, uv_audit_cooldown: PythonCooldownPolicy | None = None, uv_audit_concurrency: int | None = None, uv_audit_exclude: list[str] | None = None, uv_audit_base_container: Container | None = None, uv_cache: CacheVolume | None = None, deptry_exclude: list[str] | None = None, deptry_group: str | None = None, deptry_args: list[str] | None = None, deptry_base_container: Container | None = None, pyrefly_exclude: list[str] | None = None, pyrefly_groups: list[str] | None = None, pyrefly_extras: list[str] | None = None, pyrefly_all_extras: bool | None = None, pyrefly_no_install_packages: list[str] | None = None, pyrefly_args: list[str] | None = None, pyrefly_base_container: Container | None = None, ty_exclude: list[str] | None = None, ty_groups: list[str] | None = None, ty_extras: list[str] | None = None, ty_all_extras: bool | None = None, ty_no_install_packages: list[str] | None = None, ty_args: list[str] | None = None, ty_base_container: Container | None = None, tach_exclude: list[str] | None = None, tach_group: str | None = None, tach_args: list[str] | None = None, tach_base_container: Container | None = None, zensical_exclude: list[str] | None = None, zensical_groups: list[str] | None = None, zensical_extras: list[str] | None = None, zensical_strict: bool | None = None, zensical_base_container: Container | None = None, session: _Session | None = None,) -> Python:
+def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Container | None = None, ruff_version: str | None = None, ruff_exclude: list[str] | None = None, uv_exclude: list[str] | None = None, uv_upgrade_strategy: PythonUpgradeStrategy | None = None, uv_audit_cooldown: PythonCooldownPolicy | None = None, uv_audit_concurrency: int | None = None, uv_audit_exclude: list[str] | None = None, uv_audit_base_container: Container | None = None, uv_cache: CacheVolume | None = None, deptry_exclude: list[str] | None = None, deptry_group: str | None = None, deptry_args: list[str] | None = None, deptry_base_container: Container | None = None, ty_exclude: list[str] | None = None, ty_groups: list[str] | None = None, ty_extras: list[str] | None = None, ty_all_extras: bool | None = None, ty_no_install_packages: list[str] | None = None, ty_args: list[str] | None = None, ty_base_container: Container | None = None, tach_exclude: list[str] | None = None, tach_group: str | None = None, tach_args: list[str] | None = None, tach_base_container: Container | None = None, zensical_exclude: list[str] | None = None, zensical_groups: list[str] | None = None, zensical_extras: list[str] | None = None, zensical_strict: bool | None = None, zensical_base_container: Container | None = None, session: _Session | None = None,) -> Python:
     """
-    Every Python check, from one module.
+    Python checks from one module.
 
     Installs the checks and generators of the `ruff`, `uv`, `deptry`,
-    `pyrefly`,
-    `ty`, `tach` and `zensical` modules under one name. Each tool's
-    settings are
+    `ty`,
+    `tach` and `zensical` modules under one name. Each tool's settings are
     this module's settings, prefixed with the tool's name, e.g.
     `deptryArgs` for
     deptry's `args`. `exclude` applies to every tool.
@@ -1158,8 +996,8 @@ def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Contain
         in, e.g. one carrying private index credentials. Defaults to the
         Debian uv image at each workspace's uv version.
     uv_cache:
-        Cache volume for uv's cache, shared by uv, pyrefly and ty.
-        Defaults to the uv module's `uv-cache`.
+        Cache volume for uv's cache, shared by uv and ty. Defaults to the
+        uv module's `uv-cache`.
     deptry_exclude:
         Glob patterns of project paths deptry leaves out, on top of
         `exclude`.
@@ -1172,24 +1010,6 @@ def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Contain
     deptry_base_container:
         Container with uv, to install deptry into. Defaults to the
         official ghcr.io/astral-sh/uv image.
-    pyrefly_exclude:
-        Glob patterns of uv workspace paths pyrefly leaves out, on top of
-        `exclude`.
-    pyrefly_groups:
-        uv dependency groups to install for pyrefly on top of the default
-        ones. The environment must provide `pyrefly`.
-    pyrefly_extras:
-        Extras to install for pyrefly when `pyreflyAllExtras` is off.
-    pyrefly_all_extras:
-        Install every extra for pyrefly.
-    pyrefly_no_install_packages:
-        Packages to leave out of pyrefly's environment. Their imports
-        don't resolve.
-    pyrefly_args:
-        Additional arguments to pass to `pyrefly check`.
-    pyrefly_base_container:
-        Container pyrefly's uv workspace environment is built on. Defaults
-        to the uv module's Debian uv image.
     ty_exclude:
         Glob patterns of uv workspace paths ty leaves out, on top of
         `exclude`.
@@ -1266,20 +1086,6 @@ def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Contain
         raise _type_error("python", "deptry_args", deptry_args, "list[str] | None")
     if not (deptry_base_container is None or isinstance(deptry_base_container, Container)):
         raise _type_error("python", "deptry_base_container", deptry_base_container, "Container | None")
-    if not (pyrefly_exclude is None or (isinstance(pyrefly_exclude, list) and all(isinstance(_v0, str) for _v0 in pyrefly_exclude))):
-        raise _type_error("python", "pyrefly_exclude", pyrefly_exclude, "list[str] | None")
-    if not (pyrefly_groups is None or (isinstance(pyrefly_groups, list) and all(isinstance(_v0, str) for _v0 in pyrefly_groups))):
-        raise _type_error("python", "pyrefly_groups", pyrefly_groups, "list[str] | None")
-    if not (pyrefly_extras is None or (isinstance(pyrefly_extras, list) and all(isinstance(_v0, str) for _v0 in pyrefly_extras))):
-        raise _type_error("python", "pyrefly_extras", pyrefly_extras, "list[str] | None")
-    if not (pyrefly_all_extras is None or isinstance(pyrefly_all_extras, bool)):
-        raise _type_error("python", "pyrefly_all_extras", pyrefly_all_extras, "bool | None")
-    if not (pyrefly_no_install_packages is None or (isinstance(pyrefly_no_install_packages, list) and all(isinstance(_v0, str) for _v0 in pyrefly_no_install_packages))):
-        raise _type_error("python", "pyrefly_no_install_packages", pyrefly_no_install_packages, "list[str] | None")
-    if not (pyrefly_args is None or (isinstance(pyrefly_args, list) and all(isinstance(_v0, str) for _v0 in pyrefly_args))):
-        raise _type_error("python", "pyrefly_args", pyrefly_args, "list[str] | None")
-    if not (pyrefly_base_container is None or isinstance(pyrefly_base_container, Container)):
-        raise _type_error("python", "pyrefly_base_container", pyrefly_base_container, "Container | None")
     if not (ty_exclude is None or (isinstance(ty_exclude, list) and all(isinstance(_v0, str) for _v0 in ty_exclude))):
         raise _type_error("python", "ty_exclude", ty_exclude, "list[str] | None")
     if not (ty_groups is None or (isinstance(ty_groups, list) and all(isinstance(_v0, str) for _v0 in ty_groups))):
@@ -1329,13 +1135,6 @@ def python(ws: Workspace, *, exclude: list[str] | None = None, ruff_ctr: Contain
         _Arg("deptryGroup", deptry_group, None),
         _Arg("deptryArgs", deptry_args, None),
         _Arg("deptryBaseContainer", deptry_base_container, None),
-        _Arg("pyreflyExclude", pyrefly_exclude, None),
-        _Arg("pyreflyGroups", pyrefly_groups, None),
-        _Arg("pyreflyExtras", pyrefly_extras, None),
-        _Arg("pyreflyAllExtras", pyrefly_all_extras, None),
-        _Arg("pyreflyNoInstallPackages", pyrefly_no_install_packages, None),
-        _Arg("pyreflyArgs", pyrefly_args, None),
-        _Arg("pyreflyBaseContainer", pyrefly_base_container, None),
         _Arg("tyExclude", ty_exclude, None),
         _Arg("tyGroups", ty_groups, None),
         _Arg("tyExtras", ty_extras, None),
@@ -1361,8 +1160,6 @@ __all__ = [
     "PythonCooldownPolicy",
     "PythonDeptryProject",
     "PythonDeptryProjects",
-    "PythonPyreflyWorkspace",
-    "PythonPyreflyWorkspaces",
     "PythonRuff",
     "PythonTachProject",
     "PythonTachProjects",

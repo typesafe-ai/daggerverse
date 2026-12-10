@@ -9,10 +9,6 @@ name = "deptry"
 source = "../deptry"
 
 [[dependencies]]
-name = "pyrefly"
-source = "../pyrefly"
-
-[[dependencies]]
 name = "ruff"
 source = "../ruff"
 

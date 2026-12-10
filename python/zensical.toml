@@ -1,6 +1,6 @@
 [project]
 site_name = "python — Dagger module"
-site_description = "A Dagger module that runs every Python check of the Typesafe Daggerverse: ruff, uv audit, deptry, pyrefly, ty, tach and zensical."
+site_description = "A Dagger module that runs the Python checks of the Typesafe Daggerverse from one install: ruff, uv audit, deptry, ty, tach and zensical."
 site_url = "https://typesafe-ai.github.io/daggerverse/python/"
 site_author = "Typesafe AI"
 repo_url = "https://github.com/typesafe-ai/daggerverse"
@@ -9,7 +9,7 @@ edit_uri = "edit/main/python/docs/"
 copyright = "Copyright &copy; 2026 Typesafe AI"
 
 nav = [
-  { "Run every Python check" = "index.md" },
+  { "Run the Python checks" = "index.md" },
   { "Reference" = "reference.md" },
 ]
 

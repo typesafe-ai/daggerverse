@@ -1,9 +1,8 @@
 # python
 
-A Dagger module that runs every Python check of this daggerverse from one
+A Dagger module that runs the Python checks of this daggerverse from one
 install: [ruff](../ruff), [uv](../uv) `audit`, [deptry](../deptry),
-[pyrefly](../pyrefly), [ty](../ty), [tach](../tach) and
-[zensical](../zensical).
+[ty](../ty), [tach](../tach) and [zensical](../zensical).
 
 ## Install the module
 

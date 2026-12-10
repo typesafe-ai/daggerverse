@@ -14,7 +14,6 @@ description: The checks and settings of the python Dagger module.
 | `python/ruff/format` | The [ruff](../ruff/) module's `format` generator | Workspace |
 | `python/uv/audit` | The [uv](../uv/) module's `audit` generator | uv workspace |
 | `python/deptry/check` | The [deptry](../deptry/) module's check | Python project |
-| `python/pyrefly/check` | The [pyrefly](../pyrefly/) module's check | uv workspace that installs pyrefly |
 | `python/ty/check` | The [ty](../ty/) module's `check` generator | uv workspace that installs ty |
 | `python/tach/check` | The [tach](../tach/) module's check | Project with a `tach.toml` |
 | `python/zensical/check` | The [zensical](../zensical/) module's check | `zensical.toml` |
@@ -25,7 +24,6 @@ Each collection takes a selection flag, named after the module and the item:
 | --- | --- |
 | `--python-uv-workspace=<path>` | A uv workspace, by the directory of its `uv.lock` |
 | `--python-deptry-project=<path>` | A Python project, by the directory of its `pyproject.toml` |
-| `--python-pyrefly-workspace=<path>` | A uv workspace |
 | `--python-ty-workspace=<path>` | A uv workspace |
 | `--python-tach-project=<path>` | A project, by the directory of its `tach.toml` |
 | `--python-zensical-project=<path>` | A docs site, by the directory of its `zensical.toml` |
@@ -60,9 +58,8 @@ module's `args`. Its default and meaning are that module's.
 | `exclude` | Every tool's `exclude`. The tool's own `<tool>Exclude` adds to it. |
 | `ruffCtr`, `ruffVersion`, `ruffExclude` | [ruff](../ruff/): `ctr`, `version`, `exclude` |
 | `uvExclude`, `uvUpgradeStrategy`, `uvAuditCooldown`, `uvAuditConcurrency`, `uvAuditExclude`, `uvAuditBaseContainer` | [uv](../uv/): `exclude`, `upgradeStrategy`, `auditCooldown`, `auditConcurrency`, `auditExclude`, `auditBaseContainer` |
-| `uvCache` | The `uvCache` of [uv](../uv/), [pyrefly](../pyrefly/) and [ty](../ty/) |
+| `uvCache` | The `uvCache` of [uv](../uv/) and [ty](../ty/) |
 | `deptryExclude`, `deptryGroup`, `deptryArgs`, `deptryBaseContainer` | [deptry](../deptry/): `exclude`, `group`, `args`, `baseContainer` |
-| `pyreflyExclude`, `pyreflyGroups`, `pyreflyExtras`, `pyreflyAllExtras`, `pyreflyNoInstallPackages`, `pyreflyArgs`, `pyreflyBaseContainer` | [pyrefly](../pyrefly/): `exclude`, `groups`, `extras`, `allExtras`, `noInstallPackages`, `args`, `baseContainer` |
 | `tyExclude`, `tyGroups`, `tyExtras`, `tyAllExtras`, `tyNoInstallPackages`, `tyArgs`, `tyBaseContainer` | [ty](../ty/): `exclude`, `groups`, `extras`, `allExtras`, `noInstallPackages`, `args`, `baseContainer` |
 | `tachExclude`, `tachGroup`, `tachArgs`, `tachBaseContainer` | [tach](../tach/): `exclude`, `group`, `args`, `baseContainer` |
 | `zensicalExclude`, `zensicalGroups`, `zensicalExtras`, `zensicalStrict`, `zensicalBaseContainer` | [zensical](../zensical/): `exclude`, `groups`, `extras`, `strict`, `baseContainer` |
@@ -73,5 +70,5 @@ ruff and zensical always leave out `**/.git`, as their modules do by default.
 [modules.python.settings]
 exclude = ["**/tests/_packages/**"]
 deptryArgs = ["--per-rule-ignores", "DEP002=uvicorn"]
-pyreflyAllExtras = false
+tyAllExtras = false
 ```

@@ -2756,7 +2756,6 @@ print("LAYER_CACHE_OK")
         found = {
             "uv": await mod.uv().keys(),
             "deptry": await mod.deptry().keys(),
-            "pyrefly": await mod.pyrefly().keys(),
             "ty": await mod.ty().keys(),
             "tach": await mod.tach().keys(),
             "zensical": await mod.zensical().keys(),
@@ -2764,7 +2763,6 @@ print("LAYER_CACHE_OK")
         expected: dict[str, list[str]] = {
             "uv": ["."],
             "deptry": ["."],
-            "pyrefly": ["."],
             "ty": ["."],
             "tach": ["."],
             "zensical": [],
@@ -2778,7 +2776,6 @@ print("LAYER_CACHE_OK")
         mod = self._python()
         async with anyio.create_task_group() as tg:
             tg.start_soon(_run_check, mod.deptry().get(".").check())
-            tg.start_soon(_run_check, mod.pyrefly().get(".").check())
             tg.start_soon(_run_check, mod.tach().get(".").check())
             for name, changeset in {
                 "ruff check": mod.ruff().check(),
