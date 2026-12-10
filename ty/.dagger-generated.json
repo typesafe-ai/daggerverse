@@ -4,7 +4,7 @@
     "cmd/ty-dispatch/main.go": "18e51cf220fb900ebde2ff71dff5e05cdcfc8e3ddd3ea0431baaff6bec5b9b52",
     "dagger.gen.go": "1c8620f89b7a3f3065653dce695714908643abc4616ea0d7d0b00d1050a489bb",
     "internal/dagger/dagger.gen.go": "8106dd4a28f59b8db6e5d710f4c0d9e4f7660850cec80ad961260489d107406d",
-    "internal/dagger/entrypoint/main.dang": "1fa378e302accff16bd35f39c86c69c98e3430f3b20ba371a9ce8e87b4b12c56",
+    "internal/dagger/entrypoint/main.dang": "09d048750ef58db0a8fe8acd17650981bd0324713c44c6f3e3e441cd7996e164",
     "internal/dagger/entrypoint/runtime/dagger.gen.go.src": "a4b3656190c9aefc790199f9cd0ce4205dd330ffcd9cc4cc4fee13b67be22bb0",
     "internal/dagger/entrypoint/runtime/main.go.src": "4b4475ac61a5514ce17ae549941297725a1bf326f3315a2efe5f246c54c08e52"
   }

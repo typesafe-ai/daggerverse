@@ -80,14 +80,9 @@ Set them in `dagger.toml`:
 ```toml title="dagger.toml"
 [modules.uv.settings]
 exclude = ["**/tests/_packages/**"]
-upgradeStrategy = '"MINIMAL"'
-auditCooldown = '"EXEMPT"'
+upgradeStrategy = "MINIMAL"
+auditCooldown = "EXEMPT"
 ```
-
-!!! warning "Setting values are JSON"
-
-    String and enum values are parsed as JSON, so they're quoted twice: `'"MINIMAL"'`,
-    not `"MINIMAL"`. A `dag://` reference to another module's function is not.
 
 !!! tip "Private indexes"
 
@@ -106,5 +101,5 @@ auditCooldown = '"EXEMPT"'
 
     ```toml title="dagger.toml"
     [modules.uv.settings]
-    upgradeStrategy = '"SKIP"'
+    upgradeStrategy = "SKIP"
     ```

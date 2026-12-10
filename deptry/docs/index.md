@@ -62,12 +62,11 @@ group fails its check, as does a project without a `uv.lock`.
 `dagger check` runs checks with their default arguments, so deptry's options are
 constructor settings too: `group` picks the dependency group deptry's version comes
 from, `args` adds arguments before the project root, and `base_container` is the
-container deptry is installed into, which only needs `uv`. String settings are JSON,
-so they need inner quotes:
+container deptry is installed into, which only needs `uv`:
 
 ```toml title="dagger.toml"
 [modules.deptry.settings]
-group = '"lint"'
+group = "lint"
 args = ["--no-ansi"]
 ```
 

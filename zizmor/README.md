@@ -28,11 +28,10 @@ dagger generate --zizmor
 
 ## Configuration
 
-Generators run with their default arguments, so options are constructor settings in `dagger.toml`.
-String and enum settings are JSON, so they need inner quotes:
+Generators run with their default arguments, so options are constructor settings in `dagger.toml`:
 
 ```toml
 [modules.zizmor.settings]
-fixMode = '"ALL"'
-persona = '"pedantic"'
+fixMode = "ALL"
+persona = "pedantic"
 ```
