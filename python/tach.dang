@@ -1,0 +1,54 @@
+"""
+Every Python project tach checks, keyed by its root.
+"""
+type PythonTachProjects @collection {
+  """
+  Project roots, relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The project rooted at `path`.
+  """
+  project(path: String!): PythonTachProject! @get {
+    PythonTachProject(path: path, python: python)
+  }
+}
+
+"""
+One Python project that tach checks.
+"""
+type PythonTachProject {
+  """
+  Project root, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: TachProject! {
+    tachTool(python).projects.get(path)
+  }
+
+  """
+  Check the project's module boundaries with `tach check`.
+  """
+  check: Void @check {
+    run(tool.check)
+  }
+}
+
+# The `tach` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `tach` field shadows the module's constructor.
+let tachTool(python: Python!): Tach! {
+  tach(
+    ws: python.ws,
+    exclude: python.exclude + python.tachExclude,
+    group: python.tachGroup,
+    args: python.tachArgs,
+    baseContainer: python.tachBaseContainer,
+  )
+}

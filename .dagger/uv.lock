@@ -9,6 +9,7 @@ members = [
     "dagger-clients-pyproject",
     "dagger-clients-pyrefly",
     "dagger-clients-pytest",
+    "dagger-clients-python",
     "dagger-clients-ruff",
     "dagger-clients-setuptools-package-dir",
     "dagger-clients-tach",
@@ -214,6 +215,21 @@ requires-dist = [
 name = "dagger-clients-pytest"
 version = "0.0.0"
 source = { editable = "clients/pytest" }
+dependencies = [
+    { name = "dagger-clients-core" },
+    { name = "dagger-io" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "dagger-clients-core", specifier = "==1.0.0b31" },
+    { name = "dagger-io", specifier = "==1.0.0b31" },
+]
+
+[[package]]
+name = "dagger-clients-python"
+version = "0.0.0"
+source = { editable = "clients/python" }
 dependencies = [
     { name = "dagger-clients-core" },
     { name = "dagger-io" },
@@ -929,6 +945,7 @@ dependencies = [
     { name = "dagger-clients-pyproject" },
     { name = "dagger-clients-pyrefly" },
     { name = "dagger-clients-pytest" },
+    { name = "dagger-clients-python" },
     { name = "dagger-clients-ruff" },
     { name = "dagger-clients-setuptools-package-dir" },
     { name = "dagger-clients-tach" },
@@ -957,6 +974,7 @@ requires-dist = [
     { name = "dagger-clients-pyproject", editable = "clients/pyproject" },
     { name = "dagger-clients-pyrefly", editable = "clients/pyrefly" },
     { name = "dagger-clients-pytest", editable = "clients/pytest" },
+    { name = "dagger-clients-python", editable = "clients/python" },
     { name = "dagger-clients-ruff", editable = "clients/ruff" },
     { name = "dagger-clients-setuptools-package-dir", editable = "clients/setuptools-package-dir" },
     { name = "dagger-clients-tach", editable = "clients/tach" },

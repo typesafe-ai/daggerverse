@@ -1,0 +1,55 @@
+"""
+Every Zensical docs site, keyed by its path.
+"""
+type PythonZensicalProjects @collection {
+  """
+  Directories holding a `zensical.toml`, relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The docs site at `path`.
+  """
+  project(path: String!): PythonZensicalProject! @get {
+    PythonZensicalProject(path: path, python: python)
+  }
+}
+
+"""
+One Zensical docs site.
+"""
+type PythonZensicalProject {
+  """
+  Directory holding the `zensical.toml`, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: ZensicalProject! {
+    zensicalTool(python).projects.get(path)
+  }
+
+  """
+  Build the docs and fail on any error (any warning too, unless `zensicalStrict` is off).
+  """
+  check: Void @check {
+    run(tool.check)
+  }
+}
+
+# The `zensical` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `zensical` field shadows the module's constructor.
+let zensicalTool(python: Python!): Zensical! {
+  zensical(
+    ws: python.ws,
+    exclude: ["**/.git"] + python.exclude + python.zensicalExclude,
+    groups: python.zensicalGroups,
+    extras: python.zensicalExtras,
+    strict: python.zensicalStrict,
+    baseContainer: python.zensicalBaseContainer,
+  )
+}

@@ -66,7 +66,7 @@ clients = ["./pyproject"]
 targetVersion = "v1.0.0-beta.31"
 
 [sdks.python.scopes.".dagger"]
-clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
+clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty", "./python"]
 is-module = true
 
 [sdks.python.scopes.".dagger".settings]
@@ -135,3 +135,8 @@ is-module = true
 [sdks.dang.scopes.zensical]
 is-module = true
 clients = ["./uv"]
+
+[sdks.dang.scopes.python]
+is-module = true
+name = "python"
+clients = ["./ruff", "./uv", "./deptry", "./ty", "./tach", "./zensical"]

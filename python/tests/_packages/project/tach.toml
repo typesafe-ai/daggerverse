@@ -1,0 +1,7 @@
+source_roots = ["src"]
+exact = true
+root_module = "ignore"
+
+[[modules]]
+path = "project"
+depends_on = []

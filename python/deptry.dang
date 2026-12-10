@@ -1,0 +1,54 @@
+"""
+Every Python project deptry checks, keyed by its path.
+"""
+type PythonDeptryProjects @collection {
+  """
+  Project paths, relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The project at `path`.
+  """
+  project(path: String!): PythonDeptryProject! @get {
+    PythonDeptryProject(path: path, python: python)
+  }
+}
+
+"""
+One Python project that deptry checks.
+"""
+type PythonDeptryProject {
+  """
+  Project path, relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: DeptryProject! {
+    deptryTool(python).projects.get(path)
+  }
+
+  """
+  Run `deptry .` in this project and fail on any dependency issue.
+  """
+  check: Void @check {
+    run(tool.check)
+  }
+}
+
+# The `deptry` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `deptry` field shadows the module's constructor.
+let deptryTool(python: Python!): Deptry! {
+  deptry(
+    ws: python.ws,
+    exclude: python.exclude + python.deptryExclude,
+    group: python.deptryGroup,
+    args: python.deptryArgs,
+    baseContainer: python.deptryBaseContainer,
+  )
+}

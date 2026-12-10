@@ -1,0 +1,29 @@
+"""
+Lint and format with ruff.
+"""
+type PythonRuff {
+  let python: Python!
+
+  """
+  Fix lint violations with `ruff check --fix`.
+
+  Fails when violations ruff can't fix remain.
+  """
+  check: Changeset! @generate {
+    ruffTool(python).check
+  }
+
+  """
+  Format source files with `ruff format`.
+  """
+  format: Changeset! @generate {
+    ruffTool(python).format
+  }
+}
+
+# The `ruff` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `ruff` field shadows the module's constructor.
+let ruffTool(python: Python!): Ruff! {
+  ruff(ws: python.ws, ctr: python.ruffCtr, version: python.ruffVersion, exclude: ["**/.git"] + python.exclude + python.ruffExclude)
+}
