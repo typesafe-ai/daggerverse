@@ -1,0 +1,99 @@
+"""
+Every uv workspace, keyed by its root.
+"""
+type PythonUvWorkspaces @collection {
+  """
+  Workspace roots (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The uv workspace rooted at `path`.
+  """
+  workspace(path: String!): PythonUvWorkspace! @get {
+    PythonUvWorkspace(path: path, python: python)
+  }
+}
+
+"""
+One uv workspace.
+"""
+type PythonUvWorkspace {
+  """
+  Workspace root (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: UvWorkspaceSource! {
+    uvTool(python).workspaces.get(path)
+  }
+
+  """
+  Audit this workspace's locked dependencies and upgrade the vulnerable ones.
+  """
+  audit: Changeset! @generate {
+    tool.audit
+  }
+}
+
+# The `uv` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `uv` field shadows the module's constructor.
+let uvTool(python: Python!): Uv! {
+  uv(
+    ws: python.ws,
+    exclude: python.exclude + python.uvExclude,
+    upgradeStrategy: uvUpgradeStrategy(python.uvUpgradeStrategy),
+    auditCooldown: uvCooldownPolicy(python.uvAuditCooldown),
+    auditConcurrency: python.uvAuditConcurrency,
+    auditExclude: python.uvAuditExclude,
+    auditBaseContainer: python.uvAuditBaseContainer,
+    uvCache: python.uvCache,
+  )
+}
+
+"""
+How far the uv `audit` upgrades a vulnerable package, if at all.
+"""
+enum UpgradeStrategy {
+  # The newest version the workspace's constraints (and cooldown) allow.
+  LATEST
+  # The lowest version that fixes every advisory against the package.
+  MINIMAL
+  # No upgrade: `audit` only reports the vulnerabilities and fails on them.
+  SKIP
+}
+
+"""
+What the uv `audit` does when the workspace's cooldown (`exclude-newer`) holds back a fix.
+"""
+enum CooldownPolicy {
+  # Leave the cooldown alone: a fix newer than the cutoff stays unapplied and the audit fails.
+  RESPECT
+  # Exempt just the fix, pinning the package's `exclude-newer-package` cutoff to the fixing version's upload time.
+  EXEMPT
+}
+
+# The uv module's enum value for a strategy: an object can't take another module's enums.
+let uvUpgradeStrategy(strategy: UpgradeStrategy!): UvUpgradeStrategy! {
+  if (strategy == UpgradeStrategy.MINIMAL) {
+    UvUpgradeStrategy.MINIMAL
+  } else if (strategy == UpgradeStrategy.SKIP) {
+    UvUpgradeStrategy.SKIP
+  } else {
+    UvUpgradeStrategy.LATEST
+  }
+}
+
+# The uv module's enum value for a cooldown policy.
+let uvCooldownPolicy(policy: CooldownPolicy!): UvCooldownPolicy! {
+  if (policy == CooldownPolicy.EXEMPT) {
+    UvCooldownPolicy.EXEMPT
+  } else {
+    UvCooldownPolicy.RESPECT
+  }
+}

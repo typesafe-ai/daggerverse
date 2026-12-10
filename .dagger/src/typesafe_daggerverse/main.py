@@ -15,6 +15,7 @@ from dagger_clients.deptry import deptry
 from dagger_clients.github import github
 from dagger_clients.pyproject import Pyproject, pyproject
 from dagger_clients.pyrefly import PyreflyWorkspace, pyrefly
+from dagger_clients.python import Python, python
 from dagger_clients.ruff import ruff
 from dagger_clients.setuptools_package_dir import setuptools_package_dir
 from dagger_clients.tach import TachProject, tach
@@ -2730,3 +2731,73 @@ print("LAYER_CACHE_OK")
             "pyproject.toml", f"{pyproject}\n[tool.typesafe_daggerverse.zensical]\nstrict = false\n"
         )
         await _run_check(zensical(src.as_workspace()).projects().get(".").check())
+
+    # ---- python module checks ----
+
+    # One uv project that locks every tool the module runs per project or workspace.
+    _PYTHON_FIXTURE = "python/tests/_packages/project"
+
+    @check
+    @function
+    async def all_python(self) -> None:
+        """Run all checks for the `python` module in parallel."""
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(_in_span, self.python_discovers)
+            tg.start_soon(_in_span, self.python_clean)
+            tg.start_soon(_in_span, self.python_forwards_settings)
+
+    def _python(self, **kwargs: Any) -> Python:
+        return python(_fixture(self._PYTHON_FIXTURE), **kwargs)
+
+    @function
+    async def python_discovers(self) -> None:
+        """Each tool's collection holds the fixture's project, except zensical's: it has no docs."""
+        mod = self._python()
+        found = {
+            "uv": await mod.uv().keys(),
+            "deptry": await mod.deptry().keys(),
+            "pyrefly": await mod.pyrefly().keys(),
+            "ty": await mod.ty().keys(),
+            "tach": await mod.tach().keys(),
+            "zensical": await mod.zensical().keys(),
+        }
+        expected: dict[str, list[str]] = {
+            "uv": ["."],
+            "deptry": ["."],
+            "pyrefly": ["."],
+            "ty": ["."],
+            "tach": ["."],
+            "zensical": [],
+        }
+        if found != expected:
+            raise AssertionError(f"expected {expected}, got {found}")
+
+    @function
+    async def python_clean(self) -> None:
+        """The checks pass, and the ruff generators change nothing, on the clean fixture."""
+        mod = self._python()
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(_run_check, mod.deptry().get(".").check())
+            tg.start_soon(_run_check, mod.pyrefly().get(".").check())
+            tg.start_soon(_run_check, mod.tach().get(".").check())
+            for name, changeset in {
+                "ruff check": mod.ruff().check(),
+                "ruff format": mod.ruff().format(),
+                # Not ty's `check`: called through the client in a session that also runs
+                # staleness checks, the engine returns it as a `Check`, not a `Changeset`.
+            }.items():
+                tg.start_soon(self._python_unchanged, name, changeset)
+
+    async def _python_unchanged(self, name: str, changeset: Changeset) -> None:
+        if not await changeset.is_empty():
+            raise AssertionError(f"expected {name} to change nothing, got {await changeset.modified_paths()}")
+
+    @function
+    async def python_forwards_settings(self) -> None:
+        """A tool's settings reach its module: an unknown deptry flag fails deptry's check."""
+        check = self._python(deptry_args=["--no-such-flag"]).deptry().get(".").check()
+        try:
+            await _run_check(check)
+        except CheckFailedError:
+            return
+        raise AssertionError("expected deptry to fail on an unknown flag")

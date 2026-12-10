@@ -76,6 +76,16 @@
 
     [:octicons-book-16: Docs](./ty/) · [:octicons-package-16: SDK](https://daggerverse.dev/mod/github.com/typesafe-ai/daggerverse/ty) · [:octicons-mark-github-16: Source](https://github.com/typesafe-ai/daggerverse/tree/main/ty)
 
+-   :octicons-checklist-16:{ .lg .middle } __python__
+
+    ---
+
+    Every Python check above from one install: ruff, uv audit, deptry, pyrefly, ty, tach and zensical.
+
+    ---
+
+    [:octicons-book-16: Docs](./python/) · [:octicons-package-16: SDK](https://daggerverse.dev/mod/github.com/typesafe-ai/daggerverse/python) · [:octicons-mark-github-16: Source](https://github.com/typesafe-ai/daggerverse/tree/main/python)
+
 -   ![zizmor](assets/logos/zizmor.svg){ .lg .middle style="width: 40px; height: 40px" } __zizmor__
 
     ---

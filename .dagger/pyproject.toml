@@ -2,7 +2,7 @@
 name = "typesafe-daggerverse"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["dagger-io==1.0.0-beta.31", "anyio", "dagger-clients-core==1.0.0-beta.31", "dagger-clients-github", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly", "dagger-clients-tach", "dagger-clients-ty"]
+dependencies = ["dagger-io==1.0.0-beta.31", "anyio", "dagger-clients-core==1.0.0-beta.31", "dagger-clients-github", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly", "dagger-clients-tach", "dagger-clients-ty", "dagger-clients-python"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]
@@ -22,6 +22,7 @@ dagger-clients-zensical = { workspace = true }
 dagger-clients-pyrefly = { workspace = true }
 dagger-clients-tach = { workspace = true }
 dagger-clients-ty = { workspace = true }
+dagger-clients-python = { workspace = true }
 
 # Map distributions to the import packages they ship, so deptry doesn't flag
 # those imports as missing/unused: `dagger-io` ships `dagger`, `pyyaml` ships
@@ -44,6 +45,7 @@ dagger-clients-zensical = "dagger_clients"
 dagger-clients-pyrefly = "dagger_clients"
 dagger-clients-tach = "dagger_clients"
 dagger-clients-ty = "dagger_clients"
+dagger-clients-python = "dagger_clients"
 
 [dependency-groups]
 dev = [
@@ -53,7 +55,7 @@ dev = [
 ]
 
 [tool.uv.workspace]
-members = ["clients/github", "clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly", "clients/tach", "clients/ty"]
+members = ["clients/github", "clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly", "clients/tach", "clients/ty", "clients/python"]
 
 [tool.pyrefly]
 preset = "strict"

@@ -1,0 +1,58 @@
+"""
+Every uv workspace pyrefly type checks, keyed by its root.
+"""
+type PythonPyreflyWorkspaces @collection {
+  """
+  Workspace roots (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The uv workspace rooted at `path`.
+  """
+  workspace(path: String!): PythonPyreflyWorkspace! @get {
+    PythonPyreflyWorkspace(path: path, python: python)
+  }
+}
+
+"""
+One uv workspace that pyrefly type checks.
+"""
+type PythonPyreflyWorkspace {
+  """
+  Workspace root (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: PyreflyWorkspace! {
+    pyreflyTool(python).workspaces.get(path)
+  }
+
+  """
+  Type check this workspace with `pyrefly check`. Fails on any type error.
+  """
+  check: Void @check {
+    run(tool.check)
+  }
+}
+
+# The `pyrefly` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `pyrefly` field shadows the module's constructor.
+let pyreflyTool(python: Python!): Pyrefly! {
+  pyrefly(
+    ws: python.ws,
+    exclude: python.exclude + python.pyreflyExclude,
+    groups: python.pyreflyGroups,
+    extras: python.pyreflyExtras,
+    allExtras: python.pyreflyAllExtras,
+    noInstallPackages: python.pyreflyNoInstallPackages,
+    args: python.pyreflyArgs,
+    baseContainer: python.pyreflyBaseContainer,
+    uvCache: python.uvCache,
+  )
+}

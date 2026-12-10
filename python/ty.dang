@@ -1,0 +1,60 @@
+"""
+Every uv workspace ty type checks, keyed by its root.
+"""
+type PythonTyWorkspaces @collection {
+  """
+  Workspace roots (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  paths: [String!]! @keys
+
+  let python: Python!
+
+  """
+  The uv workspace rooted at `path`.
+  """
+  workspace(path: String!): PythonTyWorkspace! @get {
+    PythonTyWorkspace(path: path, python: python)
+  }
+}
+
+"""
+One uv workspace that ty type checks.
+"""
+type PythonTyWorkspace {
+  """
+  Workspace root (holding uv.lock), relative to the workspace root. `.` for the root.
+  """
+  path: String!
+
+  let python: Python!
+
+  let tool: TyWorkspace! {
+    tyTool(python).workspaces.get(path)
+  }
+
+  """
+  Type check this workspace and fix what ty can with `ty check --fix`.
+
+  Fails on any error-level diagnostic ty can't fix.
+  """
+  check: Changeset! @generate {
+    tool.check
+  }
+}
+
+# The `ty` module, built from a `Python`'s settings. Computed, not
+# stored, as an object can't hold another module's types; and outside
+# `Python`, whose `ty` field shadows the module's constructor.
+let tyTool(python: Python!): Ty! {
+  ty(
+    ws: python.ws,
+    exclude: python.exclude + python.tyExclude,
+    groups: python.tyGroups,
+    extras: python.tyExtras,
+    allExtras: python.tyAllExtras,
+    noInstallPackages: python.tyNoInstallPackages,
+    args: python.tyArgs,
+    baseContainer: python.tyBaseContainer,
+    uvCache: python.uvCache,
+  )
+}

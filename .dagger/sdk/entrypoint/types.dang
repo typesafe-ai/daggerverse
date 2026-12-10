@@ -20,6 +20,11 @@ type ModuleTypes {
             .withCheck
         )
         .withFunction(
+          function("all_python", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Run all checks for the `python` module in parallel.")
+            .withCheck
+        )
+        .withFunction(
           function("all_ruff", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("Run all checks for the `ruff` module in parallel.")
             .withCheck
@@ -193,6 +198,18 @@ type ModuleTypes {
         .withFunction(
           function("pyrefly_workspace_settings", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("A workspace's `[tool.typesafe_daggerverse.pyrefly]` table overrides the module's settings.")
+        )
+        .withFunction(
+          function("python_clean", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("The checks pass, and the ruff generators change nothing, on the clean fixture.")
+        )
+        .withFunction(
+          function("python_discovers", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("Each tool's collection holds the fixture's project, except zensical's: it has no docs.")
+        )
+        .withFunction(
+          function("python_forwards_settings", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A tool's settings reach its module: an unknown deptry flag fails deptry's check.")
         )
         .withFunction(
           function("ruff_check_clean", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

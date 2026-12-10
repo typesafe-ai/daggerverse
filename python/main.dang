@@ -1,0 +1,308 @@
+"""
+Every Python check, from one module.
+
+Installs the checks and generators of the `ruff`, `uv`, `deptry`, `pyrefly`,
+`ty`, `tach` and `zensical` modules under one name. Each tool's settings are
+this module's settings, prefixed with the tool's name, e.g. `deptryArgs` for
+deptry's `args`. `exclude` applies to every tool.
+
+Skip a tool's checks in `dagger.toml`: `skip = ["tach"]` under
+`[modules.python.check]`.
+"""
+type Python {
+  let ws: Workspace!
+  let exclude: [String!]!
+  let ruffCtr: Container
+  let ruffVersion: String
+  let ruffExclude: [String!]!
+  let uvExclude: [String!]!
+  let uvUpgradeStrategy: UpgradeStrategy!
+  let uvAuditCooldown: CooldownPolicy!
+  let uvAuditConcurrency: Int!
+  let uvAuditExclude: [String!]!
+  let uvAuditBaseContainer: Container
+  let uvCache: CacheVolume
+  let deptryExclude: [String!]!
+  let deptryGroup: String!
+  let deptryArgs: [String!]!
+  let deptryBaseContainer: Container
+  let pyreflyExclude: [String!]!
+  let pyreflyGroups: [String!]!
+  let pyreflyExtras: [String!]!
+  let pyreflyAllExtras: Boolean!
+  let pyreflyNoInstallPackages: [String!]!
+  let pyreflyArgs: [String!]!
+  let pyreflyBaseContainer: Container
+  let tyExclude: [String!]!
+  let tyGroups: [String!]!
+  let tyExtras: [String!]!
+  let tyAllExtras: Boolean!
+  let tyNoInstallPackages: [String!]!
+  let tyArgs: [String!]!
+  let tyBaseContainer: Container
+  let tachExclude: [String!]!
+  let tachGroup: String!
+  let tachArgs: [String!]!
+  let tachBaseContainer: Container
+  let zensicalExclude: [String!]!
+  let zensicalGroups: [String!]
+  let zensicalExtras: [String!]
+  let zensicalStrict: Boolean!
+  let zensicalBaseContainer: Container
+
+  new(
+    ws: Workspace!,
+    """
+    Glob patterns of workspace paths every tool leaves out, e.g. `**/tests/_packages/**`. Each tool's own `exclude` setting adds to them.
+    """
+    exclude: [String!]! = [],
+    """
+    Container with ruff installed. Defaults to the official ghcr.io/astral-sh/ruff image.
+    """
+    ruffCtr: Container = null,
+    """
+    Ruff image tag. Only used when `ruffCtr` is not provided. Defaults to the version the workspace pins.
+    """
+    ruffVersion: String = null,
+    """
+    Glob patterns of workspace paths ruff leaves out, on top of `exclude` and `**/.git`.
+    """
+    ruffExclude: [String!]! = [],
+    """
+    Glob patterns of uv workspace paths uv leaves out, on top of `exclude`.
+    """
+    uvExclude: [String!]! = [],
+    """
+    How far the uv `audit` upgrades a vulnerable package.
+    """
+    uvUpgradeStrategy: UpgradeStrategy! = UpgradeStrategy.LATEST,
+    """
+    What the uv `audit` does when the cooldown (`exclude-newer`) holds back a fix.
+    """
+    uvAuditCooldown: CooldownPolicy! = CooldownPolicy.RESPECT,
+    """
+    How many `uv lock` runs the uv `audit` has in flight at once in each workspace.
+    """
+    uvAuditConcurrency: Int! = 10,
+    """
+    Glob patterns of uv workspace paths the uv `audit` leaves unaudited, e.g. `examples/**`.
+    """
+    uvAuditExclude: [String!]! = [],
+    """
+    Container with uv on PATH that the uv `audit` audits and relocks in, e.g. one carrying private index credentials. Defaults to the Debian uv image at each workspace's uv version.
+    """
+    uvAuditBaseContainer: Container = null,
+    """
+    Cache volume for uv's cache, shared by uv, pyrefly and ty. Defaults to the uv module's `uv-cache`.
+    """
+    uvCache: CacheVolume = null,
+    """
+    Glob patterns of project paths deptry leaves out, on top of `exclude`.
+    """
+    deptryExclude: [String!]! = [],
+    """
+    Dependency group of each uv workspace's root project whose locked deptry its projects' checks run.
+    """
+    deptryGroup: String! = "dev",
+    """
+    Additional arguments to pass to deptry (added before the project root).
+    """
+    deptryArgs: [String!]! = [],
+    """
+    Container with uv, to install deptry into. Defaults to the official ghcr.io/astral-sh/uv image.
+    """
+    deptryBaseContainer: Container = null,
+    """
+    Glob patterns of uv workspace paths pyrefly leaves out, on top of `exclude`.
+    """
+    pyreflyExclude: [String!]! = [],
+    """
+    uv dependency groups to install for pyrefly on top of the default ones. The environment must provide `pyrefly`.
+    """
+    pyreflyGroups: [String!]! = [],
+    """
+    Extras to install for pyrefly when `pyreflyAllExtras` is off.
+    """
+    pyreflyExtras: [String!]! = [],
+    """
+    Install every extra for pyrefly.
+    """
+    pyreflyAllExtras: Boolean! = true,
+    """
+    Packages to leave out of pyrefly's environment. Their imports don't resolve.
+    """
+    pyreflyNoInstallPackages: [String!]! = [],
+    """
+    Additional arguments to pass to `pyrefly check`.
+    """
+    pyreflyArgs: [String!]! = [],
+    """
+    Container pyrefly's uv workspace environment is built on. Defaults to the uv module's Debian uv image.
+    """
+    pyreflyBaseContainer: Container = null,
+    """
+    Glob patterns of uv workspace paths ty leaves out, on top of `exclude`.
+    """
+    tyExclude: [String!]! = [],
+    """
+    uv dependency groups to install for ty on top of the default ones. The environment must provide `ty`.
+    """
+    tyGroups: [String!]! = [],
+    """
+    Extras to install for ty when `tyAllExtras` is off.
+    """
+    tyExtras: [String!]! = [],
+    """
+    Install every extra for ty.
+    """
+    tyAllExtras: Boolean! = true,
+    """
+    Packages to leave out of ty's environment. Their imports don't resolve.
+    """
+    tyNoInstallPackages: [String!]! = [],
+    """
+    Additional arguments to pass to `ty check`.
+    """
+    tyArgs: [String!]! = [],
+    """
+    Container ty's uv workspace environment is built on. Defaults to the uv module's Debian uv image.
+    """
+    tyBaseContainer: Container = null,
+    """
+    Glob patterns of project paths tach leaves out, on top of `exclude`.
+    """
+    tachExclude: [String!]! = [],
+    """
+    Dependency group of each uv workspace's root project whose locked tach its projects' checks run.
+    """
+    tachGroup: String! = "dev",
+    """
+    Additional arguments to pass to `tach check`.
+    """
+    tachArgs: [String!]! = [],
+    """
+    Container with uv, to install tach into. Defaults to the official ghcr.io/astral-sh/uv image.
+    """
+    tachBaseContainer: Container = null,
+    """
+    Glob patterns of workspace paths zensical leaves out, on top of `exclude` and `**/.git`.
+    """
+    zensicalExclude: [String!]! = [],
+    """
+    uv dependency groups to install for the docs build. They must provide `zensical`. Defaults to `docs`.
+    """
+    zensicalGroups: [String!] = null,
+    """
+    Extras of the docs' package to install for the docs build.
+    """
+    zensicalExtras: [String!] = null,
+    """
+    Fail the docs build on warnings, such as broken links (`zensical build --strict`).
+    """
+    zensicalStrict: Boolean! = true,
+    """
+    Container the docs' uv workspace environment is built on. Defaults to the uv module's Debian uv image.
+    """
+    zensicalBaseContainer: Container = null,
+  ) {
+    self.ws = ws
+    self.exclude = exclude
+    self.ruffCtr = ruffCtr
+    self.ruffVersion = ruffVersion
+    self.ruffExclude = ruffExclude
+    self.uvExclude = uvExclude
+    self.uvUpgradeStrategy = uvUpgradeStrategy
+    self.uvAuditCooldown = uvAuditCooldown
+    self.uvAuditConcurrency = uvAuditConcurrency
+    self.uvAuditExclude = uvAuditExclude
+    self.uvAuditBaseContainer = uvAuditBaseContainer
+    self.uvCache = uvCache
+    self.deptryExclude = deptryExclude
+    self.deptryGroup = deptryGroup
+    self.deptryArgs = deptryArgs
+    self.deptryBaseContainer = deptryBaseContainer
+    self.pyreflyExclude = pyreflyExclude
+    self.pyreflyGroups = pyreflyGroups
+    self.pyreflyExtras = pyreflyExtras
+    self.pyreflyAllExtras = pyreflyAllExtras
+    self.pyreflyNoInstallPackages = pyreflyNoInstallPackages
+    self.pyreflyArgs = pyreflyArgs
+    self.pyreflyBaseContainer = pyreflyBaseContainer
+    self.tyExclude = tyExclude
+    self.tyGroups = tyGroups
+    self.tyExtras = tyExtras
+    self.tyAllExtras = tyAllExtras
+    self.tyNoInstallPackages = tyNoInstallPackages
+    self.tyArgs = tyArgs
+    self.tyBaseContainer = tyBaseContainer
+    self.tachExclude = tachExclude
+    self.tachGroup = tachGroup
+    self.tachArgs = tachArgs
+    self.tachBaseContainer = tachBaseContainer
+    self.zensicalExclude = zensicalExclude
+    self.zensicalGroups = zensicalGroups
+    self.zensicalExtras = zensicalExtras
+    self.zensicalStrict = zensicalStrict
+    self.zensicalBaseContainer = zensicalBaseContainer
+    self
+  }
+
+  """
+  Lint and format with ruff.
+  """
+  ruff: PythonRuff! {
+    PythonRuff(python: self)
+  }
+
+  """
+  Every uv workspace, to audit its locked dependencies.
+  """
+  uv: PythonUvWorkspaces! {
+    PythonUvWorkspaces(paths: uvTool(self).workspaces.keys, python: self)
+  }
+
+  """
+  Every Python project deptry checks.
+  """
+  deptry: PythonDeptryProjects! {
+    PythonDeptryProjects(paths: deptryTool(self).projects.keys, python: self)
+  }
+
+  """
+  Every uv workspace pyrefly type checks.
+  """
+  pyrefly: PythonPyreflyWorkspaces! {
+    PythonPyreflyWorkspaces(paths: pyreflyTool(self).workspaces.keys, python: self)
+  }
+
+  """
+  Every uv workspace ty type checks.
+  """
+  ty: PythonTyWorkspaces! {
+    PythonTyWorkspaces(paths: tyTool(self).workspaces.keys, python: self)
+  }
+
+  """
+  Every Python project tach checks.
+  """
+  tach: PythonTachProjects! {
+    PythonTachProjects(paths: tachTool(self).projects.keys, python: self)
+  }
+
+  """
+  Every Zensical docs site.
+  """
+  zensical: PythonZensicalProjects! {
+    PythonZensicalProjects(paths: zensicalTool(self).projects.keys, python: self)
+  }
+}
+
+# Runs a dependency's check, failing with its error. A check that a module
+# calls comes back unrun; reading its `error` runs it.
+let run(check: Check!): Void {
+  let failure = check.error
+  if (failure != null) {
+    raise failure!.message
+  }
+  null
+}
