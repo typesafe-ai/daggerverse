@@ -2,7 +2,7 @@
 name = "github"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["dagger-io==1.0.0-beta.31", "httpx>=0.27", "rich>=13", "dagger-clients-core==1.0.0-beta.31"]
+dependencies = ["dagger-io==1.0.0-beta.32", "httpx>=0.27", "rich>=13", "dagger-clients-core==1.0.0-beta.32"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]
