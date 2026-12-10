@@ -31,6 +31,7 @@ class UvWorkspaceLayout:
     exclude: list[str]
     manifest_include: list[str]
     manifest_exclude: list[str]
+    lock_include: list[str]
     projects: list[UvProjectLayout]
     src_paths: list[str]
     upgrade_strategy: UpgradeStrategy = UpgradeStrategy.LATEST
@@ -57,6 +58,9 @@ class UvWorkspaceLayout:
     def _manifests(self, ws: Workspace) -> Directory:
         return ws.directory("/", include=self.manifest_include, exclude=self.manifest_exclude)
 
+    def _lock_manifests(self, ws: Workspace) -> Directory:
+        return ws.directory("/", include=self.lock_include, exclude=self.manifest_exclude)
+
     async def with_root_inputs(self, ws: Workspace, handlers: list[BuildBackendHandler]) -> "UvWorkspaceLayout":
         """This layout with its root inputs resolved: the handlers' `/`-prefixed build
         inputs, which may lie outside every member (e.g. a Cargo workspace above them).
@@ -80,12 +84,12 @@ class UvWorkspaceLayout:
     def inputs(self, ws: Workspace) -> Directory:
         """Every file the workspace's builds read, loaded lazily from `ws`.
 
-        The manifests, members and their path dependencies, and the root inputs
+        The lock manifests, members and their path dependencies, and the root inputs
         `with_root_inputs` resolved.
         """
         assert self.root_inputs is not None
         load = self._loader(ws)
-        inputs = self._manifests(ws).with_directory(".", load(self.include, self.exclude))
+        inputs = self._lock_manifests(ws).with_directory(".", load(self.include, self.exclude))
         if self.root_inputs:
             inputs = inputs.with_directory(".", load(self.root_inputs, []))
         return inputs
@@ -100,6 +104,7 @@ class UvWorkspaceLayout:
             path=self.path,
             source=load(self.include, self.exclude),
             manifests=load(self.manifest_include, self.manifest_exclude),
+            lock_manifests=load(self.lock_include, self.manifest_exclude),
             projects=self._projects(load),
             src_paths=self.src_paths,
             build_backend_handlers=handlers,

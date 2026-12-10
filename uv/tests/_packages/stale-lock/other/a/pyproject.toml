@@ -1,0 +1,12 @@
+[project]
+name = "a"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["b"]
+
+[build-system]
+requires = ["uv_build>=0.10.4,<0.11.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+b = { workspace = true }

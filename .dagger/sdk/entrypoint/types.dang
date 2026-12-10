@@ -107,6 +107,10 @@ type ModuleTypes {
             .withDescription("Path sources resolve transitively, through cycles, by normalized name, and only for declared packages.")
         )
         .withFunction(
+          function("pyproject_dependency_workspace_lock_include", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`lock_include` holds the root `pyproject.toml` of the uv workspace a path dependency is a member of.\n\nuv reads it to resolve that member's `{ workspace = true }` sources; installing from the lock doesn't,\nso the manifests leave it out.")
+        )
+        .withFunction(
           function("pyproject_discovers_projects_and_workspaces", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("Every pyproject.toml is a project and every uv.lock a workspace, less `exclude`.")
         )
@@ -298,6 +302,10 @@ type ModuleTypes {
         .withFunction(
           function("uv_audit_exempts_cooldown", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("`audit_cooldown=EXEMPT` admits just the fixing version past the cooldown, and records why.")
+        )
+        .withFunction(
+          function("uv_audit_relocks_stale_lock", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A uv.lock out of date with a path dependency in another uv workspace is relocked; an up-to-date one isn't.\n\n`app` depends on `other/a`, whose workspace sibling `b` gained `six` after `app/uv.lock` was locked.")
         )
         .withFunction(
           function("uv_audit_respects_cooldown", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
