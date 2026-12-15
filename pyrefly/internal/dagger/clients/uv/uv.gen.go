@@ -238,6 +238,31 @@ func (r *Uv) UnmarshalJSON(bs []byte) error {
 	return nil
 }
 
+// UvPackageInputsOpts contains options for Uv.PackageInputs
+type UvPackageInputsOpts struct {
+
+	// Default: null
+	Groups []string // uv (../../:0:0)
+}
+
+// Files for one package at workspace-relative paths, ready for `as_workspace()`.
+//
+// Keep all manifests for resolution, but only the selected local packages' sources and build inputs.
+// Omit groups to include all groups, or pass an empty list for the default groups.
+func (r *Uv) PackageInputs(path string, package_ string, opts ...UvPackageInputsOpts) *Directory { // uv (../../:0:0)
+	q := r.query.Select("packageInputs")
+	for i := len(opts) - 1; i >= 0; i-- {
+		// `groups` optional argument
+		if !querybuilder.IsZeroValue(opts[i].Groups) {
+			q = q.Arg("groups", opts[i].Groups)
+		}
+	}
+	q = q.Arg("path", path)
+	q = q.Arg("package", package_)
+
+	return new(Directory).WithGraphQLQuery(q)
+}
+
 // UvPipVenvOpts contains options for Uv.PipVenv
 type UvPipVenvOpts struct {
 	//
