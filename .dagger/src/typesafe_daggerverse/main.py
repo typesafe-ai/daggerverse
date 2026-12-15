@@ -848,6 +848,27 @@ class TypesafeDaggerverse:
         expected = sorted(path for path in await source.glob("**/*.*") if not path.startswith("docs/"))
         if found != expected:
             raise AssertionError(f"inputs: expected {expected}, got {found}")
+        selected = uv_.with_build_backend_handlers([maturin]).package_inputs("py", "outside-app")
+        if sorted(await selected.glob("**/*.*")) != expected:
+            raise AssertionError("package inputs lost the external Cargo workspace")
+
+        # my-app depends on my-lib, which depends on my-core. Changing the reverse
+        # dependency must leave my-lib's inputs alone, while its manifest stays available.
+        src = _src("uv/tests/_packages/workspace")
+
+        def inputs(source: Directory) -> Directory:
+            return uv(source.as_workspace()).package_inputs(".", "my-lib")
+
+        selected = inputs(src)
+        digest = await selected.digest()
+        await selected.file("my-app/pyproject.toml").contents()
+        unrelated = src.with_new_file("my-app/src/my_app/edit.py", "changed").with_new_file(
+            "frontend/edit.js", "changed"
+        )
+        if await inputs(unrelated).digest() != digest:
+            raise AssertionError("unrelated sources changed my-lib's inputs")
+        if await inputs(src.with_new_file("my-core/src/my_core/edit.py", "changed")).digest() == digest:
+            raise AssertionError("dependency source edit did not change my-lib's inputs")
 
     @function
     async def uv_maturin_dist(self) -> None:

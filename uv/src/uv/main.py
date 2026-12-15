@@ -7,7 +7,7 @@ import tomllib
 from typing import Annotated, Any, Self
 
 from dagger import Doc, collection, function, get, keys, object_type
-from dagger_clients.core import CacheVolume, Container, Workspace, core
+from dagger_clients.core import CacheVolume, Container, Directory, Workspace, core
 from dagger_clients.pyproject import pyproject
 
 from uv.args import CompileBytecode, WorkspacePath
@@ -256,6 +256,17 @@ class Uv:
         backend, the last one added configures its packages.
         """
         return dataclasses.replace(self, handlers=[*self.handlers, *handlers])
+
+    @function
+    async def package_inputs(self, path: WorkspacePath, package: str, groups: list[str] | None = None) -> Directory:
+        """Files for one package at workspace-relative paths, ready for `as_workspace()`.
+
+        Keep all manifests for resolution, but only the selected local packages' sources and build inputs.
+        Omit groups to include all groups, or pass an empty list for the default groups.
+        """
+        assert self.ws is not None
+        layout = _layout(self.layouts, path)
+        return await layout.package_inputs(self.ws, self.handlers, package, groups)
 
     @function
     async def workspace(self, path: WorkspacePath) -> UvWorkspaceSource:
