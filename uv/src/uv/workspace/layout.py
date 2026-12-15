@@ -57,6 +57,44 @@ class UvWorkspaceLayout:
     def _manifests(self, ws: Workspace) -> Directory:
         return ws.directory("/", include=self.manifest_include, exclude=self.manifest_exclude)
 
+    async def _plan(
+        self,
+        ws: Workspace,
+        handlers: list[BuildBackendHandler],
+        package: str | None = None,
+        groups: list[str] | None = None,
+    ) -> UvSyncPlan:
+        load = self._loader(ws)
+        return await UvSyncPlan.create(
+            source_dir=load(self.include, self.exclude),
+            manifests_dir=self._manifests(ws),
+            projects=self._projects(load),
+            src_paths=self.src_paths,
+            workspace_path=self.path,
+            package=[package] if package is not None else None,
+            all_packages=package is None,
+            group=groups,
+            all_groups=groups is None,
+            handlers=handlers,
+        )
+
+    async def package_inputs(
+        self, ws: Workspace, handlers: list[BuildBackendHandler], package: str, groups: list[str] | None
+    ) -> Directory:
+        plan = await self._plan(ws, handlers, package, groups)
+        inputs = self._manifests(ws)
+        for pkg in plan.needed_local:
+            if pkg.name in plan.flat_packages and pkg.name not in plan.packages:
+                continue
+            # Resolve links to files outside the package before dropping unrelated siblings.
+            inputs = inputs.with_directory(pkg.root, plan.source_dir.directory(pkg.root, resolve_broken_symlinks=True))
+        root_inputs = sorted(
+            {p.lstrip("/") for pkg in plan.needed_local for p in pkg.build_inputs if p.startswith("/")}
+        )
+        if root_inputs:
+            inputs = inputs.with_directory(".", self._loader(ws)(root_inputs, []))
+        return inputs
+
     async def with_root_inputs(self, ws: Workspace, handlers: list[BuildBackendHandler]) -> "UvWorkspaceLayout":
         """This layout with its root inputs resolved: the handlers' `/`-prefixed build
         inputs, which may lie outside every member (e.g. a Cargo workspace above them).
@@ -65,16 +103,7 @@ class UvWorkspaceLayout:
         """
         if self.root_inputs is not None:
             return self
-        load = self._loader(ws)
-        plan = await UvSyncPlan.create(
-            source_dir=load(self.include, self.exclude),
-            manifests_dir=self._manifests(ws),
-            projects=self._projects(load),
-            src_paths=self.src_paths,
-            workspace_path=self.path,
-            all_packages=True,
-            handlers=handlers,
-        )
+        plan = await self._plan(ws, handlers)
         return dataclasses.replace(self, root_inputs=plan.root_inputs)
 
     def inputs(self, ws: Workspace) -> Directory:

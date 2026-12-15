@@ -591,6 +591,13 @@ type ModuleTypes {
             .withDescription("Handlers for the module's built-in build backends, to configure them for some packages.\n\nPass them to `with_build_backend_handlers`, e.g. a maturin handler with\nthe crates a package's Cargo workspace keeps above it.")
         )
         .withFunction(
+          function("package_inputs", typeDef.withObject("Directory"))
+            .withDescription("Files for one package at workspace-relative paths, ready for `as_workspace()`.\n\nKeep all manifests for resolution, but only the selected local packages' sources and build inputs.\nOmit groups to include all groups, or pass an empty list for the default groups.")
+            .withArg("path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Path to the uv workspace root (holding uv.lock and pyproject.toml), relative to the workspace root.")
+            .withArg("package", typeDef.withKind(TypeDefKind.STRING_KIND))
+            .withArg("groups", typeDef.withOptional(true).withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), defaultValue: ("null" :: Dagger.JSON!))
+        )
+        .withFunction(
           function("pip_venv", typeDef.withObject("UvPipVenv"))
             .withDescription("An empty relocatable venv to fill with `uv pip install` (`with_pip_install`), outside any uv workspace.\n\nEvery install uses this module's uv cache, or the `uv_cache` it was created with, mounted\nat `/mnt/cache/uv` whatever cache the base sets up.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/virtual-environments/).")
             .withArg("base_container", typeDef.withOptional(true).withObject("Container").withOptional(true), description: "Container with uv on `$PATH` to build on, e.g. one with registry auth. Defaults to the Debian uv image, where uv provisions Python on demand.", defaultValue: ("null" :: Dagger.JSON!))

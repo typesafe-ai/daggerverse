@@ -441,6 +441,38 @@ class Uv(_Type):
         _ctx = self._select("id", _args)
         return await _ctx.execute(str)
 
+    def package_inputs(self, path: str, package: str, *, groups: list[str] | None = None,) -> Directory:
+        """
+        Files for one package at workspace-relative paths, ready for
+        `as_workspace()`.
+
+        Keep all manifests for resolution, but only the selected local
+        packages' sources and build inputs.
+        Omit groups to include all groups, or pass an empty list for the
+        default groups.
+
+        Parameters
+        ----------
+        path:
+            Path to the uv workspace root (holding uv.lock and
+            pyproject.toml), relative to the workspace root.
+        package:
+        groups:
+        """
+        if not (isinstance(path, str)):
+            raise _type_error("Uv.package_inputs", "path", path, "str")
+        if not (isinstance(package, str)):
+            raise _type_error("Uv.package_inputs", "package", package, "str")
+        if not (groups is None or (isinstance(groups, list) and all(isinstance(_v0, str) for _v0 in groups))):
+            raise _type_error("Uv.package_inputs", "groups", groups, "list[str] | None")
+        _args = [
+            _Arg("path", path),
+            _Arg("package", package),
+            _Arg("groups", groups, None),
+        ]
+        _ctx = self._select("packageInputs", _args)
+        return Directory(_ctx)
+
     def pip_venv(self, *, base_container: Container | None = None, python: str | None = None, path: str = '/venv', compile_bytecode: bool = False,) -> "UvPipVenv":
         """
         An empty relocatable venv to fill with `uv pip install`
