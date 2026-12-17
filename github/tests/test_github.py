@@ -4,7 +4,7 @@ from typing import Any, cast
 import httpx
 import pytest
 from github.status_monitor.api import _check_run_state, fetch_check_runs_snapshot
-from github.status_monitor.main import check_path
+from github.status_monitor.main import check_context
 from github.status_monitor.types import Status
 
 # ---- _check_run_state mapping ----
@@ -91,16 +91,17 @@ def test_fetch_check_runs_snapshot_keeps_first_per_name():
     assert result == {"a": Status(state="success")}
 
 
-# ---- check_path ----
+# ---- check_context ----
 
 
 @pytest.mark.parametrize(
-    "uri, expected",
+    "name, expected",
     [
-        ("dag://?check=docs", "docs"),
-        ("dag://?check=uv/workspaces/audit", "uv/workspaces/audit"),
-        ("dag://?check=audit&uv-workspace-source=uv", "audit"),
+        ("ZensicalProject.check", "zensical-project-check"),
+        ("WorkspaceSDK.generate.stale", "workspace-sdk-generate-stale"),
+        ("UvWorkspaceSource.audit.stale", "uv-workspace-source-audit-stale"),
+        ("TypesafeDaggerverse.allPyrefly", "typesafe-daggerverse-all-pyrefly"),
     ],
 )
-def test_check_path(uri: str, expected: str):
-    assert check_path(uri) == expected
+def test_check_context(name: str, expected: str):
+    assert check_context(name) == expected

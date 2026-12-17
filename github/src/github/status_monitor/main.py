@@ -1,5 +1,5 @@
+import re
 from typing import Annotated
-from urllib.parse import parse_qs, urlsplit
 
 import httpx
 from dagger import Doc, field, function, object_type
@@ -27,10 +27,12 @@ from github.status_monitor.types import Step
 from github.status_monitor.watcher import Watcher
 
 
-def check_path(uri: str) -> str:
-    """The check path in a check link, e.g. `uv/workspaces/audit` in
-    `dag://?check=uv/workspaces/audit`."""
-    return parse_qs(urlsplit(uri).query)["check"][0]
+def check_context(name: str) -> str:
+    """The GitHub status context Dagger Cloud publishes for a check matrix,
+    e.g. `workspace-sdk-generate-stale` for `WorkspaceSDK.generate.stale`."""
+    return "-".join(
+        re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "-", part).lower() for part in name.split(".")
+    )
 
 
 @object_type
@@ -91,12 +93,12 @@ class GithubStatusMonitor:
     ) -> str:
         """Wait for every Dagger check in the current workspace to succeed.
 
-        The expected status set is the workspace's check paths: Dagger Cloud
-        publishes one GitHub status per path (a collection's check is one
-        path, not one per item), with the path as the status `context`.
+        The expected status set is the workspace's check matrices: Dagger Cloud
+        publishes one GitHub status per matrix (a collection's check is one
+        matrix, not one per item), named after it in kebab case.
         """
-        paths = await core().current_workspace().artifacts().filter_types(["Check"]).path_definitions()
-        expected = sorted({check_path(await path.uri()) for path in paths})
+        matrices = await core().current_workspace().artifacts().filter_types(["Check"]).matrices()
+        expected = sorted({check_context(await matrix.name()) for matrix in matrices})
         return await self._wait(
             repo=repo,
             ref=ref,
