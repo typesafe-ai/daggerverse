@@ -2,14 +2,13 @@
 name = "typesafe-daggerverse"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["dagger-io", "anyio", "dagger-clients-core", "dagger-clients-github", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly", "dagger-clients-tach", "dagger-clients-ty"]
+dependencies = ["dagger-io", "anyio", "dagger-clients-core", "dagger-clients-deptry", "dagger-clients-pytest", "dagger-clients-twingate", "dagger-clients-ruff", "dagger-clients-uv", "dagger-clients-zizmor", "dagger-clients-pyproject", "pyyaml>=6.0.3", "dagger-clients-setuptools-package-dir", "dagger-clients-zensical", "dagger-clients-pyrefly", "dagger-clients-tach", "dagger-clients-ty"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]
 build-backend = "uv_build"
 
 [tool.uv.sources]
-dagger-clients-github = { workspace = true }
 dagger-clients-deptry = { workspace = true }
 dagger-clients-pytest = { workspace = true }
 dagger-clients-twingate = { workspace = true }
@@ -55,7 +54,7 @@ dev = [
 ]
 
 [tool.uv.workspace]
-members = ["clients/github", "clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly", "clients/tach", "clients/ty", "sdk", "clients/core"]
+members = ["clients/deptry", "clients/pytest", "clients/twingate", "clients/ruff", "clients/uv", "clients/zizmor", "clients/pyproject", "clients/setuptools-package-dir", "clients/zensical", "clients/pyrefly", "clients/tach", "clients/ty", "sdk", "clients/core"]
 
 [tool.pyrefly]
 preset = "strict"

@@ -94,11 +94,6 @@ type ModuleTypes {
             .withArg("port", typeDef.withKind(TypeDefKind.INTEGER_KIND), description: "Port to listen on", defaultValue: ("8080" :: Dagger.JSON!))
         )
         .withFunction(
-          function("github_pytest", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
-            .withDescription("Run the github module's unit-test suite inside a freshly built container.")
-            .withCheck
-        )
-        .withFunction(
           function("pyproject_ancestor_manifests", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("A workspace's manifests hold the `pyproject.toml` of every project above it, which uv reads.")
         )
@@ -456,15 +451,6 @@ type ModuleTypes {
         .withFunction(
           function("uv_workspace_standalone_selective_group", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("`group=['docs']` installs only the docs group's deps, not other groups or extras.")
-        )
-        .withFunction(
-          function("wait_dagger_checks", typeDef.withKind(TypeDefKind.STRING_KIND))
-            .withDescription("Block until every Dagger check has landed as a successful GitHub commit\nstatus on `ref`.")
-            .withCachePolicy(FunctionCachePolicy.NEVER)
-            .withArg("repo", typeDef.withKind(TypeDefKind.STRING_KIND), description: "GitHub repo as 'owner/name'")
-            .withArg("ref", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Commit SHA to poll")
-            .withArg("token", typeDef.withObject("Secret"), description: "GitHub token with read access")
-            .withArg("fail_fast", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "Raise as soon as any check fails instead of waiting for all.", defaultValue: ("false" :: Dagger.JSON!))
         )
         .withFunction(
           function("zensical_builds_module_docs", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

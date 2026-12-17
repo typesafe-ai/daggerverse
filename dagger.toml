@@ -52,13 +52,6 @@ source = "github.com/dagger/python-sdk@970e37261cab8a67f9640dfe19f4a6a7f027b76c"
 [sdks.python]
 module = "python-sdk"
 
-[sdks.python.scopes.github]
-is-module = true
-
-[sdks.python.scopes.github.settings]
-targetVersion = "v1.0.0-beta.32"
-generateLibraries = true
-
 [sdks.python.scopes.uv]
 is-module = true
 clients = ["./pyproject"]
@@ -68,7 +61,7 @@ targetVersion = "v1.0.0-beta.32"
 generateLibraries = true
 
 [sdks.python.scopes.".dagger"]
-clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
+clients = ["./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
 is-module = true
 
 [sdks.python.scopes.".dagger".settings]
