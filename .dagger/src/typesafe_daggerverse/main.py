@@ -10,9 +10,8 @@ import anyio
 import yaml
 from dagger import Doc, QueryError, check, function, object_type
 from dagger.telemetry import get_tracer
-from dagger_clients.core import Changeset, Check, Container, Directory, ReturnType, Secret, Service, Workspace, core
+from dagger_clients.core import Changeset, Check, Container, Directory, ReturnType, Service, Workspace, core
 from dagger_clients.deptry import deptry
-from dagger_clients.github import github
 from dagger_clients.pyproject import Pyproject, pyproject
 from dagger_clients.pyrefly import PyreflyWorkspace, pyrefly
 from dagger_clients.ruff import ruff
@@ -144,21 +143,6 @@ def _deptry_lock(root: str, source: str, groups: dict[str, list[str]]) -> str:
 @object_type
 class TypesafeDaggerverse:
     """CI checks for modules published from this repo."""
-
-    # The SDK's `function` overloads leave out `cache`.
-    @function(cache="never")  # pyrefly: ignore[no-matching-overload]
-    async def wait_dagger_checks(
-        self,
-        repo: Annotated[str, Doc("GitHub repo as 'owner/name'")],
-        ref: Annotated[str, Doc("Commit SHA to poll")],
-        token: Annotated[Secret, Doc("GitHub token with read access")],
-        fail_fast: Annotated[bool, Doc("Raise as soon as any check fails instead of waiting for all.")] = False,
-    ) -> str:
-        """Block until every Dagger check has landed as a successful GitHub commit
-        status on `ref`."""
-        return (
-            await github().status_monitor().wait_for_dagger_checks(repo=repo, ref=ref, token=token, fail_fast=fail_fast)
-        )
 
     # ---- docs sites ----
 
@@ -1306,24 +1290,6 @@ print("LAYER_CACHE_OK")
             absent=[],
         )
         await ctr.with_exec(["python", "-c", script]).stdout()
-
-    @check
-    @function
-    async def github_pytest(self) -> None:
-        """Run the github module's unit-test suite inside a freshly built container."""
-        ctr = (
-            await uv(_fixture("github"))
-            .workspace(".")
-            .builder(base_container=_base())
-            .with_packages(["github"])
-            .with_all_groups()
-            .with_dependencies()
-            .container()
-        )
-        workdir = await ctr.workdir()
-        tests = _src("github/tests")
-        ctr = ctr.with_directory(f"{workdir}/tests", tests)
-        await _with_pytest_otel(ctr).with_exec(["pytest", "-q"]).stdout()
 
     @check
     @function

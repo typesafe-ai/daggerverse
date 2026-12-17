@@ -6,7 +6,7 @@
   pkgs-unstable = import inputs.nixpkgs-unstable {inherit (pkgs) system;};
   # dagger/nix only packages stable releases; track the 1.0 betas until 1.0.0 lands there.
   dagger = inputs.dagger.packages.${pkgs.system}.dagger.overrideAttrs (_: let
-    version = "1.0.0-beta.32";
+    version = "1.0.0-beta.33";
     platform =
       {
         x86_64-linux = "linux_amd64";

@@ -3,4 +3,4 @@
 NAME = "pytest"
 REF = "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4"
 PIN = "dd183e94449051abdc3c7d745dd148fdc08396d4"
-CORE_DIGEST = "sha256:0a953d8da0b8854caba2820a8450a4d829101f614bb7cabc456063f423cecaeb"
+CORE_DIGEST = "sha256:7a2c9b47be72f2c3276a9fa5d795b72137c4c1253b02e563f7d7e5ab5d612ecd"
