@@ -83,6 +83,368 @@ class Deptry(_Type):
         return DeptryProjects(_ctx)
 
 
+class DeptryLocalDateTime(_Type):
+    """ a DateTime as seen on a clock at a fixed UTC offset: its calendar
+    date and time of day there  """
+
+    async def date_time(self) -> str:
+        """the instant
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("dateTime", _args)
+        return await _ctx.execute(str)
+
+    async def day(self) -> int:
+        """
+        the day of the month, from 1
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("day", _args)
+        return await _ctx.execute(int)
+
+    async def day_key(self) -> str:
+        """
+        the date as YYYY-MM-DD: a key for bucketing times by local day
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("dayKey", _args)
+        return await _ctx.execute(str)
+
+    async def hour(self) -> int:
+        """
+        the hour, 0 through 23
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("hour", _args)
+        return await _ctx.execute(int)
+
+    async def id(self) -> str:
+        """A unique identifier for this DeptryLocalDateTime.
+
+        Note
+        ----
+        This is lazily evaluated, no operation is actually run.
+
+        Returns
+        -------
+        str
+            The `ID` scalar type represents a unique identifier, often used to
+            refetch an object or as key for a cache. The ID type appears in a
+            JSON response as a String; however, it is not intended to be
+            human-readable. When expected as an input type, any string (such
+            as `"4"`) or integer (such as `4`) input value will be accepted as
+            an ID.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("id", _args)
+        return await _ctx.execute(str)
+
+    async def millisecond(self) -> int:
+        """
+        the millisecond, 0 through 999
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("millisecond", _args)
+        return await _ctx.execute(int)
+
+    async def minute(self) -> int:
+        """
+        the minute, 0 through 59
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("minute", _args)
+        return await _ctx.execute(int)
+
+    async def month(self) -> int:
+        """
+        the month, 1 (January) through 12
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("month", _args)
+        return await _ctx.execute(int)
+
+    async def month_name(self) -> str:
+        """
+        the month's English name, January through December
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("monthName", _args)
+        return await _ctx.execute(str)
+
+    async def offset_minutes(self) -> int:
+        """minutes the clock is ahead of UTC, negative behind it; construction
+        raises
+        unless it is within ±23:59 and the local time within the years 0000
+        through
+        9999
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("offsetMinutes", _args)
+        return await _ctx.execute(int)
+
+    async def second(self) -> int:
+        """
+        the second, 0 through 59
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("second", _args)
+        return await _ctx.execute(int)
+
+    def start_of_day(self) -> _Self:
+        """
+        the start of this local day (midnight at this offset), as a
+        LocalDateTime
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("startOfDay", _args)
+        return DeptryLocalDateTime(_ctx)
+
+    async def string(self) -> str:
+        """
+        the time as RFC 3339 text at this offset (Z for UTC), with
+        milliseconds
+        only when there are any
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("string", _args)
+        return await _ctx.execute(str)
+
+    async def weekday(self) -> int:
+        """
+        the day of the week, 0 (Sunday) through 6 (Saturday)
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("weekday", _args)
+        return await _ctx.execute(int)
+
+    async def weekday_name(self) -> str:
+        """
+        the weekday's English name, Sunday through Saturday
+
+        Returns
+        -------
+        str
+            The `String` scalar type represents textual data, represented as
+            UTF-8 character sequences. The String type is most often used by
+            GraphQL to represent free-form human-readable text.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("weekdayName", _args)
+        return await _ctx.execute(str)
+
+    async def year(self) -> int:
+        """
+        the year, 0 through 9999
+
+        Returns
+        -------
+        int
+            The `Int` scalar type represents non-fractional signed whole
+            numeric values. Int can represent values between -(2^31) and 2^31
+            - 1.
+
+        Raises
+        ------
+        ExecuteTimeoutError
+            If the time to execute the query exceeds the configured timeout.
+        QueryError
+            If the API returns an error.
+        """
+        _args: list[_Arg] = []
+        _ctx = self._select("year", _args)
+        return await _ctx.execute(int)
+
+    def with_(self, cb: _Callable[["DeptryLocalDateTime"], "DeptryLocalDateTime"]) -> "DeptryLocalDateTime":
+        """Call the provided callable with current DeptryLocalDateTime.
+
+        This is useful for reusability and readability by not breaking the calling chain.
+        """
+        return cb(self)
+
+
+
 class DeptryProject(_Type):
     """ One Python project that deptry checks.  """
 
@@ -360,6 +722,7 @@ def deptry(ws: Workspace, *, exclude: list[str] | None = None, group: str | None
 
 __all__ = [
     "Deptry",
+    "DeptryLocalDateTime",
     "DeptryProject",
     "DeptryProjects",
     "deptry",

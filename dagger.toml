@@ -47,7 +47,7 @@ exclude = ["**/tests/_packages/**"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
-source = "github.com/dagger/python-sdk@05d63b6972f9ee6bd5d0086ad462539d1fed0ac3"
+source = "github.com/dagger/python-sdk@970e37261cab8a67f9640dfe19f4a6a7f027b76c"
 
 [sdks.python]
 module = "python-sdk"
@@ -57,6 +57,7 @@ is-module = true
 
 [sdks.python.scopes.github.settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [sdks.python.scopes.uv]
 is-module = true
@@ -64,6 +65,7 @@ clients = ["./pyproject"]
 
 [sdks.python.scopes.uv.settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [sdks.python.scopes.".dagger"]
 clients = ["./github", "./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
@@ -71,12 +73,14 @@ is-module = true
 
 [sdks.python.scopes.".dagger".settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir"]
 is-module = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir".settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [modules.pyproject]
 source = "pyproject"
@@ -94,6 +98,7 @@ clients = ["./uv"]
 
 [sdks.go.scopes.pyrefly.settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [sdks.go.scopes.ty]
 is-module = true
@@ -102,6 +107,7 @@ clients = ["./uv"]
 
 [sdks.go.scopes.ty.settings]
 targetVersion = "v1.0.0-beta.32"
+generateLibraries = true
 
 [modules.dagger-skill]
 source = "dagger.io/skill"

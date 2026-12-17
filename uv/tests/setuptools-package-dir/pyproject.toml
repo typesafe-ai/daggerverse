@@ -2,7 +2,7 @@
 name = "setuptools-package-dir"
 version = "0.1.0"
 requires-python = ">=3.13"
-dependencies = ["dagger-io==1.0.0-beta.32", "dagger-clients-core==1.0.0-beta.32"]
+dependencies = ["dagger-io", "dagger-clients-core"]
 
 [build-system]
 requires = ["uv_build>=0.8.4,<0.9.0"]
@@ -13,9 +13,11 @@ build-backend = "uv_build"
 # Map distributions to the import packages they ship, so deptry doesn't flag
 # those imports as missing/unused: `dagger-io` ships `dagger`, and the
 # generated `dagger-clients-*` distributions ship the `dagger_clients` namespace.
+dagger-io = { workspace = true }
+dagger-clients-core = { workspace = true }
 [tool.deptry.package_module_name_map]
 dagger-io = "dagger"
 dagger-clients-core = "dagger_clients"
 
 [tool.uv.workspace]
-members = []
+members = ["sdk", "clients/core"]
