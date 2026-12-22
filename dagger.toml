@@ -47,7 +47,7 @@ exclude = ["**/tests/_packages/**"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
-source = "github.com/dagger/python-sdk@970e37261cab8a67f9640dfe19f4a6a7f027b76c"
+source = "github.com/dagger/python-sdk@1222ddeb1fa5dd56c5800256cfb29078d7e9ed21"
 
 [sdks.python]
 module = "python-sdk"
@@ -57,7 +57,7 @@ is-module = true
 clients = ["./pyproject"]
 
 [sdks.python.scopes.uv.settings]
-targetVersion = "v1.0.0-beta.32"
+targetVersion = "v1.0.0"
 generateLibraries = true
 
 [sdks.python.scopes.".dagger"]
@@ -65,21 +65,21 @@ clients = ["./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148f
 is-module = true
 
 [sdks.python.scopes.".dagger".settings]
-targetVersion = "v1.0.0-beta.32"
+targetVersion = "v1.0.0"
 generateLibraries = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir"]
 is-module = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir".settings]
-targetVersion = "v1.0.0-beta.32"
+targetVersion = "v1.0.0"
 generateLibraries = true
 
 [modules.pyproject]
 source = "pyproject"
 
 [modules.go-sdk]
-source = "github.com/dagger/go-sdk@4c5ff2cd4b3ac2852c2817d68df9357d259daac9"
+source = "github.com/dagger/go-sdk@a5b87b524fe11e7ed1654f39c812fa3e570ccc0b"
 
 [sdks.go]
 module = "go-sdk"
@@ -90,7 +90,7 @@ name = "pyrefly"
 clients = ["./uv"]
 
 [sdks.go.scopes.pyrefly.settings]
-targetVersion = "v1.0.0-beta.32"
+targetVersion = "v1.0.0"
 generateLibraries = true
 
 [sdks.go.scopes.ty]
@@ -99,14 +99,14 @@ name = "ty"
 clients = ["./uv"]
 
 [sdks.go.scopes.ty.settings]
-targetVersion = "v1.0.0-beta.32"
+targetVersion = "v1.0.0"
 generateLibraries = true
 
 [modules.dagger-skill]
 source = "dagger.io/skill"
 
 [modules.dang-sdk]
-source = "github.com/dagger/dang-sdk@65080d0e71c938c38f91f7cbc9b0d7d2c22fb8c2"
+source = "github.com/dagger/dang-sdk@dc67b67faaf03909268095e1dc2449411d654530"
 
 [sdks.dang]
 module = "dang-sdk"

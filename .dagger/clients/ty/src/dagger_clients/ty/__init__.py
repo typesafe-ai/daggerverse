@@ -11,7 +11,6 @@ from typing import runtime_checkable as _runtime_checkable
 
 from dagger.client import Session as _Session
 from dagger.client import Target as _Target
-from dagger.client import check_core as _check_core
 from dagger.client import client_root as _client_root
 from dagger.client import client_select as _client_select
 from dagger.client._core import Arg as _Arg
@@ -21,16 +20,13 @@ from dagger.client.base import Input as _Input
 from dagger.client.base import Root as _Root
 from dagger.client.base import Scalar as _Scalar
 from dagger.client.base import Type as _Type
-from dagger_clients.core import CORE_DIGEST as _installed_core
+from ._target import NAME, PIN, REF
 
-from ._target import CORE_DIGEST, NAME, PIN, REF
-
-_check_core(NAME, CORE_DIGEST, _installed_core)
-
-from dagger_clients.core import (  # noqa: E402
+from dagger_clients.core import (
     CacheVolume,
     Changeset,
     Container,
+    Generator,
     Workspace,
 )
 
@@ -85,7 +81,7 @@ class Ty(_Type):
 class TyWorkspace(_Type):
     """ One uv workspace that ty type checks.  """
 
-    def check(self) -> Changeset:
+    def check(self) -> Generator:
         """
         Type check this workspace and fix what ty can with `ty check --fix`.
 
@@ -95,7 +91,7 @@ class TyWorkspace(_Type):
         """
         _args: list[_Arg] = []
         _ctx = self._select("check", _args)
-        return Changeset(_ctx)
+        return Generator(_ctx)
 
     async def id(self) -> str:
         """A unique identifier for this TyWorkspace.

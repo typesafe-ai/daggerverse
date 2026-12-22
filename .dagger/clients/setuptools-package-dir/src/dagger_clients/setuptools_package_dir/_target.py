@@ -3,4 +3,4 @@
 NAME = "setuptools-package-dir"
 REF = "/uv/tests/setuptools-package-dir"
 PIN = None
-CORE_DIGEST = "sha256:7a2c9b47be72f2c3276a9fa5d795b72137c4c1253b02e563f7d7e5ab5d612ecd"
+CORE_DIGEST = "sha256:9a422e8622837e363fd1eda5fd9ba92c46312e3a39479c3891099d0f42ce580e"

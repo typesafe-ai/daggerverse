@@ -204,13 +204,13 @@ class TypesafeDaggerverse:
         if subset is not None:
             workspaces = workspaces.subset(subset)
         for workspace in await workspaces.list_():
-            if not await workspace.audit().is_empty():
+            if not await workspace.audit().changeset().is_empty():
                 raise AssertionError(f"expected no audit fixes for {await workspace.path()}")
 
     @staticmethod
     async def _uv_audit_fixes(fixture: str, **kwargs: Any) -> tuple[str, str]:
         """The fixed uv.lock and pyproject.toml `audit` generates for `fixture`."""
-        after = uv(_fixture(fixture), **kwargs).workspace(".").audit().after()
+        after = uv(_fixture(fixture), **kwargs).workspace(".").audit().changeset().after()
         return await after.file("uv.lock").contents(), await after.file("pyproject.toml").contents()
 
     @staticmethod
@@ -379,6 +379,7 @@ class TypesafeDaggerverse:
                 uv(_fixture("uv/tests/_packages/upgradable"), upgrade_strategy=UvUpgradeStrategy.SKIP)
                 .workspace(".")
                 .audit()
+                .changeset()
                 .is_empty()
             )
         except QueryError:
@@ -388,7 +389,7 @@ class TypesafeDaggerverse:
     @function
     async def uv_audit_respects_cooldown(self) -> None:
         """A fix the cooldown holds back stays unapplied, but the partial upgrade before the cutoff is kept."""
-        fixes = uv(_fixture("uv/tests/_packages/cooldown")).workspace(".").audit()
+        fixes = uv(_fixture("uv/tests/_packages/cooldown")).workspace(".").audit().changeset()
         lock = await fixes.after().file("uv.lock").contents()
         if self._locked_version(lock, "urllib3") != (2, 7, 0):
             raise AssertionError(f"expected urllib3 == 2.7.0 (the last release before the cutoff), got:\n{lock}")
@@ -422,7 +423,13 @@ class TypesafeDaggerverse:
     async def uv_audit_exclude(self) -> None:
         """`audit_exclude` leaves a matching workspace unaudited, so a vulnerable one passes."""
         src = core().directory().with_directory("vulnerable", _src("uv/tests/_packages/vulnerable"))
-        if not await uv(src.as_workspace(), audit_exclude=["vulnerable"]).workspace("vulnerable").audit().is_empty():
+        if (
+            not await uv(src.as_workspace(), audit_exclude=["vulnerable"])
+            .workspace("vulnerable")
+            .audit()
+            .changeset()
+            .is_empty()
+        ):
             raise AssertionError("expected no audit changes for an excluded workspace")
 
     @function
@@ -1364,25 +1371,25 @@ print("LAYER_CACHE_OK")
     @function
     async def ruff_check_fix(self) -> str:
         """The `check` generator fixes a dirty file and changes nothing else."""
-        changeset = ruff(self._ruff_dirty_source().as_workspace()).check()
+        changeset = ruff(self._ruff_dirty_source().as_workspace()).check().changeset()
         return await self._assert_changeset_only_modifies(changeset, {"dirty.py"})
 
     @function
     async def ruff_format_fix(self) -> str:
         """The `format` generator formats a dirty file and changes nothing else."""
-        changeset = ruff(self._ruff_dirty_source().as_workspace()).format()
+        changeset = ruff(self._ruff_dirty_source().as_workspace()).format().changeset()
         return await self._assert_changeset_only_modifies(changeset, {"dirty.py"})
 
     @function
     async def ruff_check_clean(self) -> None:
         """The `check` generator changes nothing on a clean file."""
-        if not await ruff(self._ruff_clean_source().as_workspace()).check().is_empty():
+        if not await ruff(self._ruff_clean_source().as_workspace()).check().changeset().is_empty():
             raise AssertionError("expected ruff check to change nothing on a clean file")
 
     @function
     async def ruff_format_clean(self) -> None:
         """The `format` generator changes nothing on a clean file."""
-        if not await ruff(self._ruff_clean_source().as_workspace()).format().is_empty():
+        if not await ruff(self._ruff_clean_source().as_workspace()).format().changeset().is_empty():
             raise AssertionError("expected ruff format to change nothing on a clean file")
 
     @function
@@ -1390,7 +1397,7 @@ print("LAYER_CACHE_OK")
         """The `check` generator fails on a violation ruff can't fix."""
         source = core().directory().with_new_file("unfixable.py", contents="print(undefined)\n")
         try:
-            await ruff(source.as_workspace()).check().sync()
+            await ruff(source.as_workspace()).check().changeset().sync()
         except QueryError:
             return
         raise AssertionError("expected ruff check to fail on an undefined name")
@@ -2603,7 +2610,7 @@ print("LAYER_CACHE_OK")
 
     async def _ty_fails(self, workspace: TyWorkspace, message: str) -> None:
         try:
-            await workspace.check().sync()
+            await workspace.check().changeset().sync()
         except QueryError:
             return
         raise AssertionError(message)
@@ -2627,14 +2634,14 @@ print("LAYER_CACHE_OK")
     @function
     async def ty_clean(self) -> None:
         """`check` changes nothing in a workspace with no type error."""
-        if not await self._ty_workspace(_src(self._TY_FIXTURE)).check().is_empty():
+        if not await self._ty_workspace(_src(self._TY_FIXTURE)).check().changeset().is_empty():
             raise AssertionError("expected check to change nothing in a clean workspace")
 
     @function
     async def ty_base_container_at_root(self) -> None:
         """A base container whose working directory is `/` still checks only the workspace."""
         workspace = self._ty_workspace(_src(self._TY_FIXTURE), base_container=_base().with_workdir("/"))
-        if not await workspace.check().is_empty():
+        if not await workspace.check().changeset().is_empty():
             raise AssertionError("expected check to change nothing in a clean workspace")
 
     @function
@@ -2648,7 +2655,7 @@ print("LAYER_CACHE_OK")
         source = _src(self._TY_FIXTURE).with_new_file(
             "src/typed/suppressed.py", "value: int = 1  # ty: ignore[invalid-assignment]\n"
         )
-        fixed = self._ty_workspace(source).check()
+        fixed = self._ty_workspace(source).check().changeset()
         if (paths := await fixed.modified_paths()) != ["src/typed/suppressed.py"]:
             raise AssertionError(f"expected only the suppressed file to change, got {paths}")
         if (after := await fixed.layer().file("src/typed/suppressed.py").contents()) != "value: int = 1\n":
@@ -2672,14 +2679,14 @@ print("LAYER_CACHE_OK")
         recorded = self._ty_workspace(broken).update_baseline()
         if (added := await recorded.added_paths()) != ["ty-baseline.json"]:
             raise AssertionError(f"expected only the baseline to be added, got {added}")
-        if not await self._ty_workspace(broken.with_changes(recorded)).check().is_empty():
+        if not await self._ty_workspace(broken.with_changes(recorded)).check().changeset().is_empty():
             raise AssertionError("expected check to pass with the errors in the baseline")
 
     @function
     async def ty_rejects_old_ty(self) -> None:
         """`check` fails on a workspace that locks a ty older than 1.0.0, naming the version."""
         try:
-            await self._ty_workspace(_src(self._TY_OLD_FIXTURE)).check().sync()
+            await self._ty_workspace(_src(self._TY_OLD_FIXTURE)).check().changeset().sync()
         except QueryError as exc:
             if "0.0.113" not in str(exc):
                 raise AssertionError(f"expected the error to name the locked version, got: {exc}") from exc
@@ -2698,7 +2705,7 @@ print("LAYER_CACHE_OK")
             return self._ty_workspace(source)
 
         # The type error fails the check (see `ty_fails_on_type_error`) unless the workspace ignores its rule.
-        if not await workspace('args = ["--ignore", "invalid-assignment"]\n').check().is_empty():
+        if not await workspace('args = ["--ignore", "invalid-assignment"]\n').check().changeset().is_empty():
             raise AssertionError("expected check to pass with the rule ignored")
         await self._ty_fails(workspace("allExtras = false\n"), "expected a key that is no setting to fail")
 
