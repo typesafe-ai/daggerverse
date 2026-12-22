@@ -16,10 +16,10 @@ import (
 )
 
 type CacheVolume = core.CacheVolume
-type Changeset = core.Changeset
 type Container = core.Container
 type Directory = core.Directory
 type File = core.File
+type Generator = core.Generator
 type ID = core.ID
 type Module = core.Module
 type Node = core.Node

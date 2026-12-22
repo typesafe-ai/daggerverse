@@ -11,7 +11,6 @@ from typing import runtime_checkable as _runtime_checkable
 
 from dagger.client import Session as _Session
 from dagger.client import Target as _Target
-from dagger.client import check_core as _check_core
 from dagger.client import client_root as _client_root
 from dagger.client import client_select as _client_select
 from dagger.client._core import Arg as _Arg
@@ -21,18 +20,14 @@ from dagger.client.base import Input as _Input
 from dagger.client.base import Root as _Root
 from dagger.client.base import Scalar as _Scalar
 from dagger.client.base import Type as _Type
-from dagger_clients.core import CORE_DIGEST as _installed_core
+from ._target import NAME, PIN, REF
 
-from ._target import CORE_DIGEST, NAME, PIN, REF
-
-_check_core(NAME, CORE_DIGEST, _installed_core)
-
-from dagger_clients.core import (  # noqa: E402
+from dagger_clients.core import (
     CacheVolume,
-    Changeset,
     Container,
     Directory,
     File,
+    Generator,
     Workspace,
 )
 
@@ -3918,7 +3913,7 @@ class UvWorkspaceSource(_Type):
     avoid colliding with the top-level `Uv` constructor when composed in a
     parent module.  """
 
-    def audit(self, *, uv_version: str | None = None) -> Changeset:
+    def audit(self, *, uv_version: str | None = None) -> Generator:
         """
         Audit this workspace's locked dependencies and upgrade the vulnerable
         ones.
@@ -3960,7 +3955,7 @@ class UvWorkspaceSource(_Type):
             _Arg("uvVersion", uv_version, None),
         ]
         _ctx = self._select("audit", _args)
-        return Changeset(_ctx)
+        return Generator(_ctx)
 
     async def audit_cooldown(self) -> UvCooldownPolicy:
         """What `audit` does when the cooldown (`exclude-newer`) holds back a

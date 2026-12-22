@@ -3949,7 +3949,7 @@ type UvWorkspaceSourceAuditOpts struct {
 // audit cached. Relocking mounts `inputs`: uv builds members with dynamic metadata.
 // Results are cached for an hour at most, as the vulnerability data and the
 // package indexes change under an unchanged uv.lock.
-func (r *UvWorkspaceSource) Audit(opts ...UvWorkspaceSourceAuditOpts) *Changeset { // uv (../../:0:0)
+func (r *UvWorkspaceSource) Audit(opts ...UvWorkspaceSourceAuditOpts) *Generator { // uv (../../:0:0)
 	q := r.query.Select("audit")
 	for i := len(opts) - 1; i >= 0; i-- {
 		// `uvVersion` optional argument
@@ -3958,7 +3958,7 @@ func (r *UvWorkspaceSource) Audit(opts ...UvWorkspaceSourceAuditOpts) *Changeset
 		}
 	}
 
-	return new(Changeset).WithGraphQLQuery(q)
+	return new(Generator).WithGraphQLQuery(q)
 }
 
 // What `audit` does when the cooldown (`exclude-newer`) holds back a fix.

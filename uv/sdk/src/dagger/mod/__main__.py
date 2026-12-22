@@ -106,12 +106,10 @@ def _report(args: argparse.Namespace, exc: Exception) -> None:
 
 
 def _entrypoint(args: argparse.Namespace) -> None:
-    from dagger.client._descriptor import registering_types
     from dagger.mod._entrypoint import write_entrypoint
     from dagger.mod.cli import load_module
 
-    with registering_types():
-        mod = load_module()
+    mod = load_module()
     write_entrypoint(
         mod.describe(),
         name=args.name,
@@ -122,12 +120,10 @@ def _entrypoint(args: argparse.Namespace) -> None:
 
 
 def _describe(args: argparse.Namespace) -> None:
-    from dagger.client._descriptor import registering_types
     from dagger.mod._describe import describe_json
     from dagger.mod.cli import load_module
 
-    with registering_types():
-        mod = load_module()
+    mod = load_module()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(describe_json(mod.describe()))
 

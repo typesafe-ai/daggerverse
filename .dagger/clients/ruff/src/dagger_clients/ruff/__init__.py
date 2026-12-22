@@ -11,7 +11,6 @@ from typing import runtime_checkable as _runtime_checkable
 
 from dagger.client import Session as _Session
 from dagger.client import Target as _Target
-from dagger.client import check_core as _check_core
 from dagger.client import client_root as _client_root
 from dagger.client import client_select as _client_select
 from dagger.client._core import Arg as _Arg
@@ -21,16 +20,12 @@ from dagger.client.base import Input as _Input
 from dagger.client.base import Root as _Root
 from dagger.client.base import Scalar as _Scalar
 from dagger.client.base import Type as _Type
-from dagger_clients.core import CORE_DIGEST as _installed_core
+from ._target import NAME, PIN, REF
 
-from ._target import CORE_DIGEST, NAME, PIN, REF
-
-_check_core(NAME, CORE_DIGEST, _installed_core)
-
-from dagger_clients.core import (  # noqa: E402
-    Changeset,
+from dagger_clients.core import (
     Container,
     Directory,
+    Generator,
     Workspace,
 )
 
@@ -44,7 +39,7 @@ class Ruff(_Type):
     --generated` fails while either would change a file. `check` also
     fails on violations ruff can't fix.  """
 
-    def check(self) -> Changeset:
+    def check(self) -> Generator:
         """
         Fix lint violations with `ruff check --fix`.
 
@@ -52,7 +47,7 @@ class Ruff(_Type):
         """
         _args: list[_Arg] = []
         _ctx = self._select("check", _args)
-        return Changeset(_ctx)
+        return Generator(_ctx)
 
     def ctr(self) -> Container:
         """Container with ruff installed."""
@@ -60,13 +55,13 @@ class Ruff(_Type):
         _ctx = self._select("ctr", _args)
         return Container(_ctx)
 
-    def format(self) -> Changeset:
+    def format(self) -> Generator:
         """
         Format source files with `ruff format`.
         """
         _args: list[_Arg] = []
         _ctx = self._select("format", _args)
-        return Changeset(_ctx)
+        return Generator(_ctx)
 
     async def id(self) -> str:
         """A unique identifier for this Ruff.
@@ -127,368 +122,6 @@ class Ruff(_Type):
         return await _ctx.execute(str)
 
 
-class RuffLocalDateTime(_Type):
-    """ a DateTime as seen on a clock at a fixed UTC offset: its calendar
-    date and time of day there  """
-
-    async def date_time(self) -> str:
-        """the instant
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("dateTime", _args)
-        return await _ctx.execute(str)
-
-    async def day(self) -> int:
-        """
-        the day of the month, from 1
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("day", _args)
-        return await _ctx.execute(int)
-
-    async def day_key(self) -> str:
-        """
-        the date as YYYY-MM-DD: a key for bucketing times by local day
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("dayKey", _args)
-        return await _ctx.execute(str)
-
-    async def hour(self) -> int:
-        """
-        the hour, 0 through 23
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("hour", _args)
-        return await _ctx.execute(int)
-
-    async def id(self) -> str:
-        """A unique identifier for this RuffLocalDateTime.
-
-        Note
-        ----
-        This is lazily evaluated, no operation is actually run.
-
-        Returns
-        -------
-        str
-            The `ID` scalar type represents a unique identifier, often used to
-            refetch an object or as key for a cache. The ID type appears in a
-            JSON response as a String; however, it is not intended to be
-            human-readable. When expected as an input type, any string (such
-            as `"4"`) or integer (such as `4`) input value will be accepted as
-            an ID.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("id", _args)
-        return await _ctx.execute(str)
-
-    async def millisecond(self) -> int:
-        """
-        the millisecond, 0 through 999
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("millisecond", _args)
-        return await _ctx.execute(int)
-
-    async def minute(self) -> int:
-        """
-        the minute, 0 through 59
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("minute", _args)
-        return await _ctx.execute(int)
-
-    async def month(self) -> int:
-        """
-        the month, 1 (January) through 12
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("month", _args)
-        return await _ctx.execute(int)
-
-    async def month_name(self) -> str:
-        """
-        the month's English name, January through December
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("monthName", _args)
-        return await _ctx.execute(str)
-
-    async def offset_minutes(self) -> int:
-        """minutes the clock is ahead of UTC, negative behind it; construction
-        raises
-        unless it is within ±23:59 and the local time within the years 0000
-        through
-        9999
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("offsetMinutes", _args)
-        return await _ctx.execute(int)
-
-    async def second(self) -> int:
-        """
-        the second, 0 through 59
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("second", _args)
-        return await _ctx.execute(int)
-
-    def start_of_day(self) -> _Self:
-        """
-        the start of this local day (midnight at this offset), as a
-        LocalDateTime
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("startOfDay", _args)
-        return RuffLocalDateTime(_ctx)
-
-    async def string(self) -> str:
-        """
-        the time as RFC 3339 text at this offset (Z for UTC), with
-        milliseconds
-        only when there are any
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("string", _args)
-        return await _ctx.execute(str)
-
-    async def weekday(self) -> int:
-        """
-        the day of the week, 0 (Sunday) through 6 (Saturday)
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("weekday", _args)
-        return await _ctx.execute(int)
-
-    async def weekday_name(self) -> str:
-        """
-        the weekday's English name, Sunday through Saturday
-
-        Returns
-        -------
-        str
-            The `String` scalar type represents textual data, represented as
-            UTF-8 character sequences. The String type is most often used by
-            GraphQL to represent free-form human-readable text.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("weekdayName", _args)
-        return await _ctx.execute(str)
-
-    async def year(self) -> int:
-        """
-        the year, 0 through 9999
-
-        Returns
-        -------
-        int
-            The `Int` scalar type represents non-fractional signed whole
-            numeric values. Int can represent values between -(2^31) and 2^31
-            - 1.
-
-        Raises
-        ------
-        ExecuteTimeoutError
-            If the time to execute the query exceeds the configured timeout.
-        QueryError
-            If the API returns an error.
-        """
-        _args: list[_Arg] = []
-        _ctx = self._select("year", _args)
-        return await _ctx.execute(int)
-
-    def with_(self, cb: _Callable[["RuffLocalDateTime"], "RuffLocalDateTime"]) -> "RuffLocalDateTime":
-        """Call the provided callable with current RuffLocalDateTime.
-
-        This is useful for reusability and readability by not breaking the calling chain.
-        """
-        return cb(self)
-
-
-
 def ruff(ws: Workspace, *, ctr: Container | None = None, version: str | None = None, exclude: list[str] | None = None, session: _Session | None = None,) -> Ruff:
     """
     Ruff Python linter and formatter.
@@ -531,6 +164,5 @@ def ruff(ws: Workspace, *, ctr: Container | None = None, version: str | None = N
 
 __all__ = [
     "Ruff",
-    "RuffLocalDateTime",
     "ruff",
 ]
