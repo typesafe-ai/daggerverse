@@ -11,6 +11,7 @@ from dagger.telemetry import get_tracer
 from dagger_clients.core import Container, Directory, core
 
 from uv.args import Extra, Group, LockTimeout, MaxCacheSize, NoInstallPackage, Package, PruneCache
+from uv.bytecode import sync_compiling_once
 from uv.utils import _DEFAULT_VERSION, build_settings, build_uv_selection_args, filter_pylock, image_ref, parse_indices
 from uv.workspace.build_backends import BACKENDS
 from uv.workspace.build_backends.base import BackendHooks
@@ -272,7 +273,7 @@ class UvWorkspaceBuilder:
             environment = posixpath.join(
                 await ctr.workdir(), await ctr.env_variable("UV_PROJECT_ENVIRONMENT") or ".venv"
             )
-            interpreter = posixpath.join(environment, "bin", "python")
+            interpreter = posixpath.join(environment, "bin", "python3")
             if not await ctr.exists(interpreter):
                 # `uv sync` creates a missing environment, `uv pip install` doesn't.
                 ctr = ctr.with_exec(["uv", "venv", *(["--python", self.python] if self.python else []), environment])
@@ -340,8 +341,12 @@ class UvWorkspaceBuilder:
         if self.plan is None:
             return await (await self._planned()).with_remote_dependencies(prune_cache, max_cache_size, lock_timeout)
 
-        args = [*self._sync_args(), "--no-install-local"]
-        build = await self._exec_step("install remote dependencies", args, {"uv.sync_args": args})
+        async def sync(ctr: Container, extra: list[str]) -> Container:
+            args = [*self._sync_args(), "--no-install-local", *extra]
+            step = self.with_container(ctr)
+            return (await step._exec_step("install remote dependencies", args, {"uv.sync_args": args})).container
+
+        build = self.with_container(await sync_compiling_once(self.container, sync))
         if prune_cache:
             build = await build.with_cache_prune(max_cache_size=max_cache_size, lock_timeout=lock_timeout)
         return build
@@ -686,7 +691,7 @@ class UvWorkspaceBuilder:
             args = [*self._sync_args(), *self._rebuild_args()]
             span.set_attribute("uv.sync_args", args)
             span.set_attribute("build.backend_hooks", list(self._hooks()))
-            return await self._exec_with_hooks(ctr, [args])
+            return await sync_compiling_once(ctr, lambda ctr, extra: self._exec_with_hooks(ctr, [[*args, *extra]]))
 
     @function
     async def build(

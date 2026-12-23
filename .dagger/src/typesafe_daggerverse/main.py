@@ -246,6 +246,7 @@ class TypesafeDaggerverse:
             )
             tg.start_soon(_run, "no_editable_bakes_local_source", self.uv_no_editable_bakes_local_source)
             tg.start_soon(_run, "compile_bytecode_hash_based", self.uv_compile_bytecode_hash_based)
+            tg.start_soon(_run, "compile_bytecode_once", self.uv_compile_bytecode_once)
             tg.start_soon(_run, "pip_venv_runs_in_fresh_container", self.uv_pip_venv_runs_in_fresh_container)
             tg.start_soon(_run, "license_files", self.uv_license_files)
             tg.start_soon(_run, "license_file_patterns", self.uv_license_file_patterns)
@@ -568,6 +569,53 @@ class TypesafeDaggerverse:
             )
         if plain != "0 []":
             raise AssertionError(f"expected no .pyc files without compile_bytecode, got {plain!r}")
+
+    @function
+    async def uv_compile_bytecode_once(self) -> None:
+        """`compile_bytecode=True` writes each `.pyc` in one layer, though a dependency layer and two `uv sync`s run."""
+        base = (
+            _base()
+            .with_exec(["rm", "/usr/local/bin/python"])  # some system Pythons only have `python3`
+            .with_new_file("/etc/uv/uv.toml", "compile-bytecode = true\n")
+            .with_new_file("queue.py", "")  # shadows the standard library's for `python -c`
+        )
+        image = (
+            uv(_fixture("uv/tests/_packages/standalone-app"))
+            .workspace(".")
+            .builder(base_container=base, extras=["viz", "net"], compile_bytecode=True, no_editable=True)
+            .with_dependency_layer(["tabulate"])
+            .with_dependencies()
+            .container()
+        )
+        script = r"""
+import collections, json, tarfile
+
+with tarfile.open("/check/image.tar") as archive:
+    blob = lambda digest: archive.extractfile("blobs/" + digest.replace(":", "/"))
+    index = json.load(archive.extractfile("index.json"))
+    manifest = json.load(blob(index["manifests"][0]["digest"]))
+    written = collections.Counter()
+    for layer in manifest["layers"]:
+        with tarfile.open(fileobj=blob(layer["digest"])) as contents:
+            written.update(n for n in contents.getnames() if "/site-packages/" in n and n.endswith(".pyc"))
+
+assert any("/tabulate/" in name for name in written), sorted(written)[:20]
+assert any("/site-packages/idna/" in name for name in written), sorted(written)[:20]
+assert any("/standalone_app/" in name for name in written), sorted(written)[:20]
+repeated = {name: count for name, count in written.items() if count > 1}
+assert not repeated, repeated
+print("COMPILED_ONCE")
+"""
+        output = await (
+            core()
+            .container()
+            .from_("python:3.14-slim")
+            .with_file("/check/image.tar", image.as_tarball())
+            .with_exec(["python", "-c", script])
+            .stdout()
+        )
+        if "COMPILED_ONCE" not in output:
+            raise AssertionError(f"expected each .pyc in one layer, got: {output!r}")
 
     @function
     async def uv_pip_venv_runs_in_fresh_container(self) -> None:

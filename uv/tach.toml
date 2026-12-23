@@ -91,6 +91,11 @@ layer = "plan"
 depends_on = []
 
 [[modules]]
+path = "uv.compile_bytecode"
+layer = "foundation"
+depends_on = []
+
+[[modules]]
 path = "uv.workspace.build_backends"
 layer = "backends"
 depends_on = ["uv.workspace.build_backends.flit", "uv.workspace.build_backends.hatchling", "uv.workspace.build_backends.maturin", "uv.workspace.build_backends.pdm", "uv.workspace.build_backends.poetry", "uv.workspace.build_backends.uv_build"]
