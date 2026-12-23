@@ -319,6 +319,14 @@ type ModuleTypes {
         .withFunction(
           function("uv_build", typeDef.withObject("UvBuildHandler"))
         ),
+      typeDef.withObject("UvIndex", description: "A configured package index for a uv workspace.")
+        .withField("name", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Index name.")
+        .withField("url", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Index URL (used for resolving and downloading packages).")
+        .withField("publish_url", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "URL to use when publishing packages to this index (defaults to `url` if unset).")
+        .withField("default", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "When true, this index replaces PyPI as the default index.")
+        .withField("explicit", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "When true, packages are only installed from this index if explicitly pinned to it.")
+        .withField("authenticate", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "Credential handling: 'always', 'never', or null (try unauthenticated first, then authenticate).")
+        .withField("format", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "Index format: 'flat' for flat directories/HTML lists, null for standard PEP 503 registries."),
       typeDef.withObject("ProjectSource", description: "A project's files: the project and its local dependencies, at workspace-root-relative paths.")
         .withField("path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Project root, relative to the workspace root")
         .withField("source", typeDef.withObject("Directory"), description: "The project's files and those of its local dependencies"),
@@ -426,6 +434,11 @@ type ModuleTypes {
             .withArg("lock_timeout", typeDef.withKind(TypeDefKind.INTEGER_KIND), description: "Seconds uv waits to acquire the cache file lock (`UV_LOCK_TIMEOUT`) while pruning the cache.", defaultValue: ("600" :: Dagger.JSON!))
         )
         .withFunction(
+          function("with_dependency_layer", typeDef.withObject("UvWorkspaceBuilder"))
+            .withDescription("Install the selected `packages` in a layer of their own, below `uv.lock`.\n\nFor heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs\neverything in one layer, which any change to `uv.lock` rebuilds, while changes to\nother packages leave this one alone.\n\nCall it after selecting what to install and before any other step, once per layer.\nPackages that don't come from an index as wheels are left to `with_remote_dependencies`.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).")
+            .withArg("packages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
+        )
+        .withFunction(
           function("with_exact", typeDef.withObject("UvWorkspaceBuilder"))
             .withDescription("This builder syncing exactly: `uv sync` removes packages the selection doesn't install.\n\nBy default the sync is inexact (`uv sync --inexact`), so packages already in the\nenvironment, such as ones installed on the base container, stay.")
         )
@@ -483,14 +496,6 @@ type ModuleTypes {
           function("without_default_groups", typeDef.withObject("UvWorkspaceBuilder"))
             .withDescription("This builder without the default dependency groups (`uv sync --no-default-groups`).")
         ),
-      typeDef.withObject("UvIndex", description: "A configured package index for a uv workspace.")
-        .withField("name", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Index name.")
-        .withField("url", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Index URL (used for resolving and downloading packages).")
-        .withField("publish_url", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "URL to use when publishing packages to this index (defaults to `url` if unset).")
-        .withField("default", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "When true, this index replaces PyPI as the default index.")
-        .withField("explicit", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), description: "When true, packages are only installed from this index if explicitly pinned to it.")
-        .withField("authenticate", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "Credential handling: 'always', 'never', or null (try unauthenticated first, then authenticate).")
-        .withField("format", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), description: "Index format: 'flat' for flat directories/HTML lists, null for standard PEP 503 registries."),
       typeDef.withObject("UvPackageSource", description: "A single member package within a uv workspace.\n\nCarries the workspace's manifests, the workspace root path, and the\nmember's own path so it can read both workspace-level and package-level\nindex configuration.")
         .withField("manifests", typeDef.withObject("Directory"), description: "The workspace's manifests: uv.lock, uv.toml and pyproject.toml files.")
         .withField("workspace_path", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Workspace root path within the manifests (`.` for a root workspace).")
@@ -554,11 +559,6 @@ type ModuleTypes {
         .withFunction(
           function("uv_version", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("The uv version this workspace requires, as a concrete image tag.\n\nReads `required-version` (a PEP 440 specifier) from `uv.toml` or the\n`[tool.uv]` table of `pyproject.toml`. Exact pins are used as-is; ranges\nresolve to their minimal compatible version (no PyPI lookup). Falls back\nto the module's pinned default when unspecified.")
-        )
-        .withFunction(
-          function("with_dependency_layer", typeDef.withObject("UvWorkspaceSource"))
-            .withDescription("This workspace with a layer of its own for `packages`, which `builder` installs before copying `uv.lock` in.\n\nFor heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs\neverything in one layer, which any change to `uv.lock` rebuilds, while changes to\nother packages leave this one alone.\n\nLayers are installed in the order they're added, and a package goes to the first one\nmatching it. They hold only what `builder`'s own arguments select: packages selected\non the builder later are installed with the other remote dependencies, as are those\nthat don't come from an index as wheels.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).")
-            .withArg("packages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
         ),
       typeDef.withObject("UvPipVenv", description: "A relocatable virtual environment filled with `uv pip install`, from packages or\nrequirements files rather than a uv workspace's lock: for example a released\napplication's pinned closure, as `uv export` writes it.\n\nIts `venv` is a `UvVenv`, to copy into another container with `into`.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/virtual-environments/).")
         .withField("container", typeDef.withObject("Container"), description: "The container holding the venv, with uv and its cache.")

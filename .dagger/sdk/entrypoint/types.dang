@@ -426,7 +426,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("uv_workspace_dependency_layers", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
-            .withDescription("`with_dependency_layer` installs only what `builder` selects, into whichever environment the base has.")
+            .withDescription("`with_dependency_layer` installs only what is selected, into whichever environment the base has.")
         )
         .withFunction(
           function("uv_workspace_full_workspace_all_extras_all_groups", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))

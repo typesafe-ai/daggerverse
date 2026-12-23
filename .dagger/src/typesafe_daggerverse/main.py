@@ -1292,7 +1292,7 @@ print("LAYER_CACHE_OK")
 
     @function
     async def uv_workspace_dependency_layers(self) -> None:
-        """`with_dependency_layer` installs only what `builder` selects, into whichever environment the base has."""
+        """`with_dependency_layer` installs only what is selected, into whichever environment the base has."""
         unselected = ["idna", "six", "packaging"]
         layered = _assert_modules_script(present=["tabulate"], absent=["standalone_app", *unselected])
         installed = _assert_modules_script(present=["tabulate", "standalone_app"], absent=unselected)
@@ -1301,15 +1301,11 @@ print("LAYER_CACHE_OK")
             builder = (
                 uv(_fixture("uv/tests/_packages/standalone-app"))
                 .workspace(".")
+                .builder(base_container=base, groups=["docs"], packages=["standalone-app"])
+                .with_extras(["viz"])
+                .with_no_install_packages(["six"])
                 .with_dependency_layer(["tab*", "idna"])
                 .with_dependency_layer(["six", "packaging"])
-                .builder(
-                    base_container=base,
-                    extras=["viz"],
-                    groups=["docs"],
-                    no_install_packages=["six"],
-                    packages=["standalone-app"],
-                )
             )
             run = ["sh", "-ec", '"$UV_PROJECT_ENVIRONMENT/bin/python" -c "$0"']
             await builder.container().with_exec([*run, layered]).sync()
@@ -1319,6 +1315,21 @@ print("LAYER_CACHE_OK")
             tg.start_soon(build, None)  # a uv-managed Python
             tg.start_soon(build, _base())  # the image's Python
             tg.start_soon(build, _base().with_env_variable("UV_PROJECT_ENVIRONMENT", "/opt/venv"))  # not created yet
+
+        late = (
+            uv(_fixture("uv/tests/_packages/standalone-app"))
+            .workspace(".")
+            .builder(base_container=_base(), extras=["viz"])
+            .with_remote_dependencies()
+            .with_dependency_layer(["tabulate"])
+        )
+        try:
+            await late.container().sync()
+        except QueryError as e:
+            if "must come before" not in str(e):
+                raise
+        else:
+            raise AssertionError("expected a dependency layer on top of uv.lock to be refused")
 
     @function
     async def uv_workspace_dependency_layer_cache(self) -> None:
@@ -1339,8 +1350,8 @@ print("LAYER_CACHE_OK")
             return (
                 uv(src.as_workspace())
                 .workspace(".")
-                .with_dependency_layer(["tabulate"])
                 .builder(base_container=base, extras=["viz", "net"])
+                .with_dependency_layer(["tabulate"])
                 .with_dependencies()
                 .container()
             )

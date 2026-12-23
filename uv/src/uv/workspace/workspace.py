@@ -6,7 +6,7 @@ import posixpath
 import tomllib
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
-from typing import Annotated, Any, Self
+from typing import Annotated, Any
 
 import dagger
 from dagger import Doc, field, function, generate, object_type
@@ -45,17 +45,13 @@ from uv.bytecode import with_compiled_bytecode
 from uv.utils import (
     _DEFAULT_VERSION,
     _UV_CACHE_DIR,
-    build_uv_selection_args,
     debian_image_ref,
     format_audit_failure,
     parse_indices,
-    parse_project_name,
     parse_required_version_from_pyproject,
     parse_required_version_from_uv_toml,
     python_request,
-    require_package_selection,
     resolve_specifier,
-    split_pylock,
 )
 from uv.workspace.build import UvWorkspaceBuilder
 from uv.workspace.build_backends.handler import BuildBackendHandler
@@ -70,10 +66,6 @@ _AUDIT = ["uv", "audit", "--frozen", "--preview-features", "audit,json-output"]
 # index data, which Dagger's cache doesn't see: without it an unchanged uv.lock would
 # keep its first result, and never learn of a new advisory or a fix.
 _AUDIT_HOUR = "AUDIT_HOUR"
-
-# Where `builder` mounts the manifests it exports the dependency layers from, and each layer's lock.
-_EXPORT_DIR = "/tmp/uv-export"
-_LAYER_LOCK = "/tmp/uv-layer/pylock.toml"
 
 _VENV_WARNING = (
     "UV_PROJECT_ENVIRONMENT is not set, so uv creates a .venv. Unless you need one, set "
@@ -147,8 +139,6 @@ class UvWorkspaceSource:
     src_paths: list[str] = dataclasses.field(default_factory=list)
     # Handlers for the local packages' build backends, from `Uv.with_build_backend_handlers`.
     build_backend_handlers: list[BuildBackendHandler] = dataclasses.field(default_factory=list)
-    # The package name patterns of each layer `builder` installs, from `with_dependency_layer`.
-    dependency_layers: list[list[str]] = dataclasses.field(default_factory=list)
     # From the `Uv` settings: how many `uv lock` runs `audit` has in flight, the workspaces
     # it skips, and the container it runs in.
     audit_concurrency: int = 10
@@ -602,62 +592,6 @@ class UvWorkspaceSource:
         """
         return core().container().from_(debian_image_ref(await self.uv_version())).with_workdir("/work")
 
-    @function
-    def with_dependency_layer(
-        self,
-        packages: Annotated[
-            list[str], Doc("Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
-        ],
-    ) -> Self:
-        """This workspace with a layer of its own for `packages`, which `builder` installs before copying `uv.lock` in.
-
-        For heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs
-        everything in one layer, which any change to `uv.lock` rebuilds, while changes to
-        other packages leave this one alone.
-
-        Layers are installed in the order they're added, and a package goes to the first one
-        matching it. They hold only what `builder`'s own arguments select: packages selected
-        on the builder later are installed with the other remote dependencies, as are those
-        that don't come from an index as wheels.
-
-        Learn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).
-        """
-        return dataclasses.replace(self, dependency_layers=[*self.dependency_layers, packages])
-
-    async def _with_dependency_layers(self, ctr: Container, python: str | None, selection: list[str]) -> Container:
-        """Install the dependency layers into the project environment, for `selection` (`uv export` arguments)."""
-        manifests = posixpath.join(_EXPORT_DIR, self.path)
-        export = ["uv", "export", "--quiet", "--frozen", "--no-emit-local", "--format", "pylock.toml", *selection]
-        pylock, indices = await asyncio.gather(
-            ctr.with_mounted_directory(_EXPORT_DIR, self.manifests).with_workdir(manifests).with_exec(export).stdout(),
-            self.indices(include_from_members=True),
-        )
-        # The lock has every wheel's URL. Naming the indexes only has uv apply their
-        # credentials (e.g. `UV_INDEX_<NAME>_PASSWORD`), as `uv sync` does.
-        index_args = [f"--index={index.name}={index.url}" for index in indices]
-
-        environment = posixpath.join(await ctr.workdir(), await ctr.env_variable("UV_PROJECT_ENVIRONMENT") or ".venv")
-        interpreter = posixpath.join(environment, "bin", "python")
-        if not await ctr.exists(interpreter):
-            # `uv sync` creates a missing environment, `uv pip install` doesn't.
-            ctr = ctr.with_exec(["uv", "venv", *(["--python", python] if python else []), environment])
-
-        install = ["uv", "pip", "install", "--python", interpreter, "--break-system-packages", "--link-mode", "copy"]
-        for patterns, lock in zip(self.dependency_layers, split_pylock(pylock, self.dependency_layers), strict=True):
-            with get_tracer().start_as_current_span(f"install dependency layer: {', '.join(patterns)}") as span:
-                if not lock:
-                    message = f"The dependency layer {patterns} matches none of the selected packages."
-                    logger.warning(message)
-                    span.add_event("warning", {"message": message})
-                    continue
-                ctr = await (
-                    ctr.with_mounted_file(_LAYER_LOCK, core().directory().with_new_file("lock", lock).file("lock"))
-                    .with_exec([*install, *index_args, "--preview-features", "pylock", "-r", _LAYER_LOCK])
-                    .without_mount(_LAYER_LOCK)
-                    .sync()
-                )
-        return ctr
-
     def _planner(self) -> UvSyncPlanner:
         return UvSyncPlanner(
             manifests=self.manifests,
@@ -777,12 +711,7 @@ class UvWorkspaceSource:
             if auto_install_uv and not await self._has_uv(ctr):
                 ctr = (await builder.with_uv(await self.uv_version())).container
 
-            ws_dir = self._ws_dir()
-            pyproject_contents, uv_lock_contents = await asyncio.gather(
-                ws_dir.file("pyproject.toml").contents(),
-                ws_dir.file("uv.lock").contents(),
-            )
-            python = python_request(python_version, pyproject_contents)
+            python = python_request(python_version, await self._ws_dir().file("pyproject.toml").contents())
             ctr = await self._with_project_environment(
                 ctr,
                 python,
@@ -790,21 +719,4 @@ class UvWorkspaceSource:
                 venv_relocatable=venv_relocatable,
                 activate_venv=activate_venv,
             )
-            if self.dependency_layers:
-                # Without a selection, `uv export` covers every member of a pure workspace root.
-                require_package_selection(packages or [], all_packages, parse_project_name(pyproject_contents))
-                selection = build_uv_selection_args(
-                    packages=packages or [],
-                    extras=extras or [],
-                    groups=groups or [],
-                    all_extras=all_extras,
-                    all_groups=all_groups,
-                    all_packages=all_packages,
-                    no_default_groups=no_default_groups,
-                )
-                excluded = [f"--no-emit-package={package}" for package in no_install_packages or []]
-                ctr = await self._with_dependency_layers(ctr, python, [*selection, *excluded])
-            ctr = ctr.with_new_file(posixpath.join(ws_ctr_path, "pyproject.toml"), pyproject_contents).with_new_file(
-                posixpath.join(ws_ctr_path, "uv.lock"), uv_lock_contents
-            )
-            return builder.with_container(await ctr.sync())
+            return await dataclasses.replace(builder, python=python).with_lock(ctr)

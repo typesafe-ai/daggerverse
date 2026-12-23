@@ -178,29 +178,23 @@ of them rebuilds that layer and pushes all of it again. When some are huge, such
 ctr = (
     uv(ws)
     .workspace(".")
+    .builder(packages=["my-app"])
     .with_dependency_layer(["nvidia-*"])
     .with_dependency_layer(["torch", "triton"])
-    .builder(packages=["my-app"])
     .with_dependencies()
     .container()
 )
 ```
 
-`builder` installs these layers in order, before it copies `uv.lock` in, so bumping any other
-package leaves them cached. Changing a layer's own packages rebuilds it and the layers after it.
-The packages come from `uv.lock`, with its versions, hashes and platform markers, and the sync
-that follows leaves them in place.
+These layers go below `uv.lock`, so bumping any other package leaves them cached. Changing a
+layer's own packages rebuilds it and the layers after it. The packages come from `uv.lock`, with its
+versions, hashes and platform markers, and the sync that follows leaves them in place.
 
-- A package goes to the first layer matching it, by name or glob pattern.
-- Only packages selected by `builder`'s own arguments are layered. Pass the selection there:
-  `with_packages`, `with_extras` and `with_groups` come too late, so what they add is installed
-  with the other remote dependencies. Likewise, pass `no_install_packages` to `builder` to keep a package out of a layer.
+- Call `with_dependency_layer` after selecting what to install, with `builder`'s arguments or
+  `with_extras`, `with_no_install_packages` and the like: a layer holds only selected packages.
+- Call it before the other steps. Once one has installed something or replaced the container, it raises an error.
 - Packages that aren't wheels from an index (git, URL and path sources, or only an sdist)
-  are installed with the other remote dependencies.
-
-!!! note
-    With `compile_bytecode=True`, every `uv sync` compiles the whole environment again, so its
-    layer also holds the `.pyc` files of the packages in the layers below.
+  are left to `with_remote_dependencies`.
 
 ## Supported build backends
 

@@ -392,22 +392,20 @@ def build_uv_selection_args(
     return args
 
 
-def split_pylock(pylock: str, layers: list[list[str]]) -> list[str]:
-    """The packages of `pylock` (`uv export --format pylock.toml`) matching each layer's name patterns, as a pylock each.
+def filter_pylock(pylock: str, patterns: list[str]) -> str | None:
+    """`pylock` (`uv export --format pylock.toml`) with only the packages matching the name `patterns`, if any do.
 
-    A package goes to the first layer matching it. Only wheels from an index are layered:
-    `uv sync` installs the rest, as it knows the workspace's sources and build settings.
-    A layer matching nothing is an empty string.
-
-    Holds nothing but the matched packages, so a layer changes only when they do.
+    Keeps only wheels from an index: `uv sync` installs the rest, as it knows the
+    workspace's sources and build settings. Holds nothing but the matched packages, so it
+    changes only when they do.
     """
     data = tomllib.loads(pylock)
-    remaining = [pkg for pkg in data.get("packages", []) if "index" in pkg and "wheels" in pkg]
-    result = []
-    for layer in layers:
-        patterns = [normalize_package_name(pattern) for pattern in layer]
-        matched = [pkg for pkg in remaining if any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)]
-        remaining = [pkg for pkg in remaining if pkg not in matched]
-        header = {"lock-version": data["lock-version"], "created-by": data["created-by"]}
-        result.append(tomlkit.dumps({**header, "packages": matched}) if matched else "")
-    return result
+    patterns = [normalize_package_name(pattern) for pattern in patterns]
+    matched = [
+        pkg
+        for pkg in data.get("packages", [])
+        if "index" in pkg and "wheels" in pkg and any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)
+    ]
+    if not matched:
+        return None
+    return tomlkit.dumps({"lock-version": data["lock-version"], "created-by": data["created-by"], "packages": matched})
