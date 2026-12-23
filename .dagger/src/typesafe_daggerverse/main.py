@@ -572,11 +572,18 @@ class TypesafeDaggerverse:
 
     @function
     async def uv_compile_bytecode_once(self) -> None:
-        """`compile_bytecode=True` writes each `.pyc` in one layer, though two `uv sync`s run."""
+        """`compile_bytecode=True` writes each `.pyc` in one layer, though a dependency layer and two `uv sync`s run."""
+        base = (
+            _base()
+            .with_exec(["rm", "/usr/local/bin/python"])  # some system Pythons only have `python3`
+            .with_new_file("/etc/uv/uv.toml", "compile-bytecode = true\n")
+            .with_new_file("queue.py", "")  # shadows the standard library's for `python -c`
+        )
         image = (
             uv(_fixture("uv/tests/_packages/standalone-app"))
             .workspace(".")
-            .builder(base_container=_base(), extras=["viz"], compile_bytecode=True, no_editable=True)
+            .builder(base_container=base, extras=["viz", "net"], compile_bytecode=True, no_editable=True)
+            .with_dependency_layer(["tabulate"])
             .with_dependencies()
             .container()
         )
@@ -593,6 +600,7 @@ with tarfile.open("/check/image.tar") as archive:
             written.update(n for n in contents.getnames() if "/site-packages/" in n and n.endswith(".pyc"))
 
 assert any("/tabulate/" in name for name in written), sorted(written)[:20]
+assert any("/site-packages/idna/" in name for name in written), sorted(written)[:20]
 assert any("/standalone_app/" in name for name in written), sorted(written)[:20]
 repeated = {name: count for name, count in written.items() if count > 1}
 assert not repeated, repeated

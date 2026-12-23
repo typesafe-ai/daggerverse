@@ -143,6 +143,7 @@ revalidates them against their source, as suits an immutable image.
 
 Each file is compiled once, right after the step that installs it. On its own, every `uv sync`
 compiles the whole environment again, which would repeat the bytecode of earlier layers in later ones.
+Before uv 0.11.28, `with_dependency_layer` still repeats it.
 
 ### Caching
 

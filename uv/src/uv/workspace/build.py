@@ -273,7 +273,7 @@ class UvWorkspaceBuilder:
             environment = posixpath.join(
                 await ctr.workdir(), await ctr.env_variable("UV_PROJECT_ENVIRONMENT") or ".venv"
             )
-            interpreter = posixpath.join(environment, "bin", "python")
+            interpreter = posixpath.join(environment, "bin", "python3")
             if not await ctr.exists(interpreter):
                 # `uv sync` creates a missing environment, `uv pip install` doesn't.
                 ctr = ctr.with_exec(["uv", "venv", *(["--python", self.python] if self.python else []), environment])
@@ -341,9 +341,8 @@ class UvWorkspaceBuilder:
         if self.plan is None:
             return await (await self._planned()).with_remote_dependencies(prune_cache, max_cache_size, lock_timeout)
 
-        args = [*self._sync_args(), "--no-install-local"]
-
-        async def sync(ctr: Container) -> Container:
+        async def sync(ctr: Container, extra: list[str]) -> Container:
+            args = [*self._sync_args(), "--no-install-local", *extra]
             step = self.with_container(ctr)
             return (await step._exec_step("install remote dependencies", args, {"uv.sync_args": args})).container
 
@@ -692,7 +691,7 @@ class UvWorkspaceBuilder:
             args = [*self._sync_args(), *self._rebuild_args()]
             span.set_attribute("uv.sync_args", args)
             span.set_attribute("build.backend_hooks", list(self._hooks()))
-            return await sync_compiling_once(ctr, lambda ctr: self._exec_with_hooks(ctr, [args]))
+            return await sync_compiling_once(ctr, lambda ctr, extra: self._exec_with_hooks(ctr, [[*args, *extra]]))
 
     @function
     async def build(

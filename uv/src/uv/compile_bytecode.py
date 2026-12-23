@@ -6,11 +6,12 @@ nothing but the standard library, and no syntax newer than the oldest Python sup
 
 import sys
 import sysconfig
+from compileall import compile_file
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from importlib.util import MAGIC_NUMBER, cache_from_source, source_hash
 from pathlib import Path
-from py_compile import PycInvalidationMode, compile
+from py_compile import PycInvalidationMode
 
 # The header of an unchecked hash-based `.pyc` (PEP 552), which the source's hash completes.
 _HEADER = MAGIC_NUMBER + b"\1\0\0\0"
@@ -29,9 +30,11 @@ if __name__ == "__main__":
     sources = {path for root in site_packages for path in Path(root).rglob("*.py") if path.is_file()}
     outdated = sorted(str(source) for source in sources if _outdated(source))
     if outdated:
-        # Like uv, skip the files that don't compile, e.g. templates or Python 2 code.
-        compile_file = partial(compile, invalidation_mode=PycInvalidationMode.UNCHECKED_HASH, quiet=2)
+        # Like uv, skip the files that don't compile (e.g. templates or Python 2 code) or can't be written.
+        compile_quietly = partial(
+            compile_file, force=True, quiet=2, invalidation_mode=PycInvalidationMode.UNCHECKED_HASH
+        )
         with ProcessPoolExecutor() as pool:
-            for _ in pool.map(compile_file, outdated, chunksize=16):
+            for _ in pool.map(compile_quietly, outdated, chunksize=16):
                 pass
     sys.stdout.write(f"Compiled {len(outdated)} of {len(sources)} files\n")

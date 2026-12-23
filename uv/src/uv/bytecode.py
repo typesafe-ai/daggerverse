@@ -7,6 +7,7 @@ from pathlib import Path
 from dagger.telemetry import get_tracer
 from dagger_clients.core import Container
 
+# Part of the compile step's cache key: any edit, even to a comment, reruns the step for every user.
 _COMPILE_SCRIPT = Path(__file__).with_name("compile_bytecode.py")
 
 
@@ -17,8 +18,10 @@ def with_compiled_bytecode(ctr: Container) -> Container:
     )
 
 
-async def sync_compiling_once(ctr: Container, sync: Callable[[Container], Awaitable[Container]]) -> Container:
-    """`ctr` after `sync`, a `uv sync`, with each installed file compiled only once if `ctr` compiles bytecode.
+async def sync_compiling_once(
+    ctr: Container, sync: Callable[[Container, list[str]], Awaitable[Container]]
+) -> Container:
+    """`ctr` after `sync`, a `uv sync` with the given extra arguments, compiling each installed file only once.
 
     With hash-based `.pyc` files, every `uv sync` recompiles the whole environment
     (`uv pip install` doesn't), so its layer holds the bytecode of the layers below again.
@@ -26,12 +29,16 @@ async def sync_compiling_once(ctr: Container, sync: Callable[[Container], Awaita
     """
     enabled, mode = await ctr.env_variable("UV_COMPILE_BYTECODE"), await ctr.env_variable("PYC_INVALIDATION_MODE")
     if enabled != "1" or mode != "UNCHECKED_HASH":
-        return await sync(ctr)
-    # Unset rather than overridden: uv rejects `--no-compile-bytecode` next to the variable.
-    synced = await sync(ctr.without_env_variable("UV_COMPILE_BYTECODE"))
-    environment = posixpath.join(await ctr.workdir(), await ctr.env_variable("UV_PROJECT_ENVIRONMENT") or ".venv")
+        return await sync(ctr, [])
+    # The argument overrides `[tool.uv] compile-bytecode`. uv rejects it while the variable is set.
+    synced = await sync(ctr.without_env_variable("UV_COMPILE_BYTECODE"), ["--no-compile-bytecode"])
+    workdir = await ctr.workdir()
+    environment = posixpath.join(workdir, await ctr.env_variable("UV_PROJECT_ENVIRONMENT") or ".venv")
+    # `python3`: a system Python may have no `python`.
     # `-B`: don't write timestamp-based `.pyc` files for the script's own imports.
-    python = [posixpath.join(environment, "bin", "python"), "-B", "-W", "ignore"]
+    python = [posixpath.join(environment, "bin", "python3"), "-B", "-W", "ignore"]
+    script = _COMPILE_SCRIPT.read_text(encoding="utf-8")
     with get_tracer().start_as_current_span("compile bytecode"):
-        compiled = await synced.with_exec([*python, "-c", _COMPILE_SCRIPT.read_text(encoding="utf-8")]).sync()
+        # In `/`, as `python -c` imports modules from the working directory before the standard library.
+        compiled = await synced.with_workdir("/").with_exec([*python, "-c", script]).with_workdir(workdir).sync()
     return compiled.with_env_variable("UV_COMPILE_BYTECODE", enabled)

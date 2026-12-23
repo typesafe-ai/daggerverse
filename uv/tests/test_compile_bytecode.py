@@ -49,6 +49,13 @@ class TestCompileBytecode:
         # PEP 552 flags: 1 is an unchecked hash-based `.pyc`.
         assert {pyc.read_bytes()[4] for pyc in site_packages.rglob("*.pyc")} == {1}
 
+    def test_skips_files_it_cannot_write(self, site_packages: Path):
+        (site_packages / "package").mkdir()
+        (site_packages / "package" / "__init__.py").touch()
+        (site_packages / "package" / "__pycache__").touch()  # not a directory: fails for root too
+        assert self._compile(site_packages) == "Compiled 3 of 3 files"
+        assert set(self._written(site_packages)) == {"one", "two"}
+
     def test_skips_files_that_do_not_compile(self, site_packages: Path):
         (site_packages / "python2.py").write_text("print 'hello'\n")
         assert self._compile(site_packages) == "Compiled 3 of 3 files"

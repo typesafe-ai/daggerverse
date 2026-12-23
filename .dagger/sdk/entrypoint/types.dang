@@ -336,7 +336,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("uv_compile_bytecode_once", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
-            .withDescription("`compile_bytecode=True` writes each `.pyc` in one layer, though two `uv sync`s run.")
+            .withDescription("`compile_bytecode=True` writes each `.pyc` in one layer, though a dependency layer and two `uv sync`s run.")
         )
         .withFunction(
           function("uv_detect_version_uv_toml_precedence", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
