@@ -1,0 +1,25 @@
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[manifest]
+members = [
+    "base-lib",
+    "shared-lib",
+]
+
+[[package]]
+name = "base-lib"
+version = "0.1.0"
+source = { editable = "base" }
+
+[[package]]
+name = "shared-lib"
+version = "0.1.0"
+source = { editable = "shared" }
+dependencies = [
+    { name = "base-lib" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "base-lib", editable = "base" }]

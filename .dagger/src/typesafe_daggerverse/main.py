@@ -861,6 +861,15 @@ class TypesafeDaggerverse:
         if await inputs(src.with_new_file("my-core/src/my_core/edit.py", "changed")).digest() == digest:
             raise AssertionError("dependency source edit did not change my-lib's inputs")
 
+        # app depends on shared-lib, a member of another uv workspace, whose root is where
+        # shared-lib's own base-lib is resolved: the inputs must resolve the same way again.
+        src = _src("uv/tests/_packages/cross-workspace")
+        selected = uv(src.as_workspace()).package_inputs("app", "app")
+        again = uv(selected.as_workspace()).package_inputs("app", "app")
+        base_lib = "libs/base/src/base_lib/__init__.py"
+        if not await again.exists(base_lib):
+            raise AssertionError("package inputs lost a dependency from another uv workspace")
+
     @function
     async def uv_maturin_dist(self) -> None:
         """`dist` builds a maturin package's sdist and wheel against a crate outside its uv workspace."""

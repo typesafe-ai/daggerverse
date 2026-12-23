@@ -220,10 +220,21 @@ type Pyproject {
       let patterns = loads(p, members + dependencies)
       let localDependencies = dependencies.filter { dependency => isProject(dependency) }
       let markers = lockfiles[p] ?? []
+      # The other workspaces the local dependencies are members of: a member's
+      # inherited and `{ workspace = true }` sources resolve only with its root.
+      let dependencyRoots = localDependencies
+        .flatMap { dependency =>
+          let root = workspaceRoot(dependency)
+          if (root == null or root! == p) { [] } else { [root!] }
+        }
+        .uniq
       let manifestInclude = (
         markers.map { name => join(p, name) }
         + [join(p, "uv.toml")]
         + (members + localDependencies).flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }
+        + dependencyRoots.flatMap { root =>
+          [join(root, "pyproject.toml")] + (lockfiles[root] ?? []).map { name => join(root, name) }
+        }
         + projectPaths
           .filter { q => q != p and under(p, q) }
           .flatMap { q => [join(q, "pyproject.toml"), join(q, ".python-version")] }

@@ -1,0 +1,6 @@
+[tool.uv.workspace]
+members = ["*"]
+
+[tool.uv.sources]
+base-lib = { workspace = true }
+shared-lib = { workspace = true }

@@ -1,0 +1,30 @@
+version = 1
+revision = 5
+requires-python = ">=3.12"
+
+[[package]]
+name = "app"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "shared-lib" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "shared-lib", editable = "../libs/shared" }]
+
+[[package]]
+name = "base-lib"
+version = "0.1.0"
+source = { editable = "../libs/base" }
+
+[[package]]
+name = "shared-lib"
+version = "0.1.0"
+source = { editable = "../libs/shared" }
+dependencies = [
+    { name = "base-lib" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "base-lib", editable = "../libs/base" }]
