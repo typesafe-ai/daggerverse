@@ -3912,6 +3912,14 @@ type UvWorkspaceSource struct { // uv (../../:0:0)
 	upgradeStrategy *UvUpgradeStrategy
 	uvVersion       *string
 }
+type WithUvWorkspaceSourceFunc func(r *UvWorkspaceSource) *UvWorkspaceSource
+
+// With calls the provided function with current UvWorkspaceSource.
+//
+// This is useful for reusability and readability by not breaking the calling chain.
+func (r *UvWorkspaceSource) With(f WithUvWorkspaceSourceFunc) *UvWorkspaceSource {
+	return f(r)
+}
 
 func (r *UvWorkspaceSource) WithGraphQLQuery(q *querybuilder.Selection) *UvWorkspaceSource {
 	return &UvWorkspaceSource{
@@ -4341,6 +4349,28 @@ func (r *UvWorkspaceSource) UvVersion(ctx context.Context) (string, error) { // 
 
 	q = q.Bind(&response)
 	return response, q.Execute(ctx)
+}
+
+// This workspace with a layer of its own for `packages`, which `builder` installs before copying `uv.lock` in.
+//
+// For heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs
+// everything in one layer, which any change to `uv.lock` rebuilds, while changes to
+// other packages leave this one alone.
+//
+// Layers are installed in the order they're added, and a package goes to the first one
+// matching it. They hold only what `builder`'s own arguments select: packages selected
+// on the builder later are installed with the other remote dependencies, as are those
+// that don't come from an index as wheels.
+//
+// Learn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).
+func (r *UvWorkspaceSource) WithDependencyLayer(packages []string) *UvWorkspaceSource { // uv (../../:0:0)
+	q := r.query.Select("withDependencyLayer")
+	q = q.Arg("packages", packages)
+
+	return &UvWorkspaceSource{
+		query:     q,
+		refetchID: r.refetchID,
+	}
 }
 
 // AsNode returns this UvWorkspaceSource as a Node.

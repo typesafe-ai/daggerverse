@@ -4316,6 +4316,51 @@ class UvWorkspaceSource(_Type):
         _ctx = self._select("uvVersion", _args)
         return await _ctx.execute(str)
 
+    def with_dependency_layer(self, packages: list[str]) -> _Self:
+        """
+        This workspace with a layer of its own for `packages`, which `builder`
+        installs before copying `uv.lock` in.
+
+        For heavy dependencies such as CUDA wheels: `with_remote_dependencies`
+        installs
+        everything in one layer, which any change to `uv.lock` rebuilds, while
+        changes to
+        other packages leave this one alone.
+
+        Layers are installed in the order they're added, and a package goes to
+        the first one
+        matching it. They hold only what `builder`'s own arguments select:
+        packages selected
+        on the builder later are installed with the other remote dependencies,
+        as are those
+        that don't come from an index as wheels.
+
+        Learn more in the
+        [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-
+        heavy-dependencies).
+
+        Parameters
+        ----------
+        packages:
+            Names or glob patterns of locked packages to install in the layer,
+            e.g. `nvidia-*`.
+        """
+        if not (isinstance(packages, list) and all(isinstance(_v0, str) for _v0 in packages)):
+            raise _type_error("UvWorkspaceSource.with_dependency_layer", "packages", packages, "list[str]")
+        _args = [
+            _Arg("packages", packages),
+        ]
+        _ctx = self._select("withDependencyLayer", _args)
+        return UvWorkspaceSource(_ctx)
+
+    def with_(self, cb: _Callable[["UvWorkspaceSource"], "UvWorkspaceSource"]) -> "UvWorkspaceSource":
+        """Call the provided callable with current UvWorkspaceSource.
+
+        This is useful for reusability and readability by not breaking the calling chain.
+        """
+        return cb(self)
+
+
 
 class UvWorkspaces(_Type):
     """ Every uv workspace in the source tree (one per uv.lock), keyed by

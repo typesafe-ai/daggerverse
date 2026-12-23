@@ -4,9 +4,11 @@ import re
 import tomllib
 from collections import OrderedDict, deque
 from collections.abc import Collection
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+import tomlkit
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -350,6 +352,29 @@ def build_uv_sync_args(
         args.append("--inexact")
     if no_editable:
         args.append("--no-editable")
+    return args + build_uv_selection_args(
+        packages=packages,
+        extras=extras,
+        groups=groups,
+        all_extras=all_extras,
+        all_groups=all_groups,
+        all_packages=all_packages,
+        no_default_groups=no_default_groups,
+    )
+
+
+def build_uv_selection_args(
+    *,
+    packages: list[str],
+    extras: list[str],
+    groups: list[str],
+    all_extras: bool,
+    all_groups: bool,
+    all_packages: bool,
+    no_default_groups: bool,
+) -> list[str]:
+    """The flags selecting what to install, which `uv sync` and `uv export` share."""
+    args = []
     if no_default_groups:
         args.append("--no-default-groups")
     if all_extras:
@@ -365,3 +390,24 @@ def build_uv_sync_args(
     for package in packages:
         args += ["--package", package]
     return args
+
+
+def split_pylock(pylock: str, layers: list[list[str]]) -> list[str]:
+    """The packages of `pylock` (`uv export --format pylock.toml`) matching each layer's name patterns, as a pylock each.
+
+    A package goes to the first layer matching it. Only wheels from an index are layered:
+    `uv sync` installs the rest, as it knows the workspace's sources and build settings.
+    A layer matching nothing is an empty string.
+
+    Holds nothing but the matched packages, so a layer changes only when they do.
+    """
+    data = tomllib.loads(pylock)
+    remaining = [pkg for pkg in data.get("packages", []) if "index" in pkg and "wheels" in pkg]
+    result = []
+    for layer in layers:
+        patterns = [normalize_package_name(pattern) for pattern in layer]
+        matched = [pkg for pkg in remaining if any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)]
+        remaining = [pkg for pkg in remaining if pkg not in matched]
+        header = {"lock-version": data["lock-version"], "created-by": data["created-by"]}
+        result.append(tomlkit.dumps({**header, "packages": matched}) if matched else "")
+    return result

@@ -168,6 +168,40 @@ A module that reads more of the workspace than `uv` does can merge its own
 files into `inputs()` and pass the result to another module with
 `as_workspace()`, keeping that module's functions cached the same way.
 
+### Layers for heavy dependencies
+
+`with_remote_dependencies` installs every third-party package in one layer, so bumping any
+of them rebuilds that layer and pushes all of it again. When some are huge, such as
+`torch` and the CUDA libraries, give them layers of their own:
+
+```python
+ctr = (
+    uv(ws)
+    .workspace(".")
+    .with_dependency_layer(["nvidia-*"])
+    .with_dependency_layer(["torch", "triton"])
+    .builder(packages=["my-app"])
+    .with_dependencies()
+    .container()
+)
+```
+
+`builder` installs these layers in order, before it copies `uv.lock` in, so bumping any other
+package leaves them cached. Changing a layer's own packages rebuilds it and the layers after it.
+The packages come from `uv.lock`, with its versions, hashes and platform markers, and the sync
+that follows leaves them in place.
+
+- A package goes to the first layer matching it, by name or glob pattern.
+- Only packages selected by `builder`'s own arguments are layered. Pass the selection there:
+  `with_packages`, `with_extras` and `with_groups` come too late, so what they add is installed
+  with the other remote dependencies. Likewise, pass `no_install_packages` to `builder` to keep a package out of a layer.
+- Packages that aren't wheels from an index (git, URL and path sources, or only an sdist)
+  are installed with the other remote dependencies.
+
+!!! note
+    With `compile_bytecode=True`, every `uv sync` compiles the whole environment again, so its
+    layer also holds the `.pyc` files of the packages in the layers below.
+
 ## Supported build backends
 
 The module supports Python build backends such as `uv_build`, `hatchling`, `pdm-backend`, `flit_core`, or `poetry-core`.

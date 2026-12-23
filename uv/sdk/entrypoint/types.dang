@@ -554,6 +554,11 @@ type ModuleTypes {
         .withFunction(
           function("uv_version", typeDef.withKind(TypeDefKind.STRING_KIND))
             .withDescription("The uv version this workspace requires, as a concrete image tag.\n\nReads `required-version` (a PEP 440 specifier) from `uv.toml` or the\n`[tool.uv]` table of `pyproject.toml`. Exact pins are used as-is; ranges\nresolve to their minimal compatible version (no PyPI lookup). Falls back\nto the module's pinned default when unspecified.")
+        )
+        .withFunction(
+          function("with_dependency_layer", typeDef.withObject("UvWorkspaceSource"))
+            .withDescription("This workspace with a layer of its own for `packages`, which `builder` installs before copying `uv.lock` in.\n\nFor heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs\neverything in one layer, which any change to `uv.lock` rebuilds, while changes to\nother packages leave this one alone.\n\nLayers are installed in the order they're added, and a package goes to the first one\nmatching it. They hold only what `builder`'s own arguments select: packages selected\non the builder later are installed with the other remote dependencies, as are those\nthat don't come from an index as wheels.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).")
+            .withArg("packages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
         ),
       typeDef.withObject("UvPipVenv", description: "A relocatable virtual environment filled with `uv pip install`, from packages or\nrequirements files rather than a uv workspace's lock: for example a released\napplication's pinned closure, as `uv export` writes it.\n\nIts `venv` is a `UvVenv`, to copy into another container with `into`.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/virtual-environments/).")
         .withField("container", typeDef.withObject("Container"), description: "The container holding the venv, with uv and its cache.")

@@ -1,3 +1,5 @@
+import tomllib
+
 import pytest
 from uv.utils import (
     _DEFAULT_VERSION,
@@ -16,6 +18,7 @@ from uv.utils import (
     require_package_selection,
     resolve_specifier,
     selected_groups,
+    split_pylock,
 )
 from uv.workspace.index import UvIndex, merge_indices
 
@@ -363,3 +366,60 @@ class TestPythonRequest:
 
     def test_none_without_either(self):
         assert python_request(None, "[tool.uv.workspace]\n") is None
+
+
+class TestSplitPylock:
+    PYLOCK = """
+lock-version = "1.0"
+created-by = "uv"
+requires-python = ">=3.13"
+
+[[packages]]
+name = "nvidia-cublas"
+version = "13.1.0"
+marker = "sys_platform == 'linux'"
+index = "https://pypi.org/simple"
+wheels = [{ url = "https://example.com/nvidia_cublas.whl", upload-time = 2026-01-01T00:00:00Z, hashes = { sha256 = "aa" } }]
+
+[[packages]]
+name = "nvidia-sdist-only"
+version = "1.0"
+index = "https://pypi.org/simple"
+sdist = { url = "https://example.com/nvidia-sdist-only.tar.gz", hashes = { sha256 = "bb" } }
+
+[[packages]]
+name = "torch"
+version = "2.13.0"
+index = "https://pypi.org/simple"
+wheels = [{ url = "https://example.com/torch.whl", hashes = { sha256 = "cc" } }]
+
+[[packages]]
+name = "torch-git"
+version = "1.0"
+vcs = { type = "git", url = "https://github.com/org/repo", commit-id = "dd" }
+"""
+
+    def _names(self, layers: list[list[str]]) -> list[list[str]]:
+        locks = split_pylock(self.PYLOCK, layers)
+        return [[pkg["name"] for pkg in tomllib.loads(lock)["packages"]] if lock else [] for lock in locks]
+
+    def test_first_matching_layer_wins(self):
+        assert self._names([["nvidia-*"], ["nvidia-cublas", "torch"]]) == [["nvidia-cublas"], ["torch"]]
+
+    def test_leaves_out_what_is_not_an_index_wheel(self):
+        assert self._names([["*"]]) == [["nvidia-cublas", "torch"]]
+
+    def test_normalizes_names(self):
+        assert self._names([["NVIDIA_cuBLAS"]]) == [["nvidia-cublas"]]
+
+    def test_layer_without_matches(self):
+        assert split_pylock(self.PYLOCK, [["missing"], ["torch"]])[0] == ""
+        assert self._names([["missing"], ["torch"]]) == [[], ["torch"]]
+
+    def test_keeps_the_packages_as_locked(self):
+        (lock,) = split_pylock(self.PYLOCK, [["nvidia-*"]])
+        assert tomllib.loads(lock)["packages"] == tomllib.loads(self.PYLOCK)["packages"][:1]
+
+    def test_ignores_changes_outside_the_layer(self):
+        changed = self.PYLOCK.replace("2.13.0", "2.14.0").replace(">=3.13", ">=3.14")
+        assert split_pylock(changed, [["nvidia-*"]]) == split_pylock(self.PYLOCK, [["nvidia-*"]])
