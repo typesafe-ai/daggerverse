@@ -461,6 +461,10 @@ type ModuleTypes {
             .withDescription("Run the uv module's own pytest suite inside a freshly built container.\n\n`install()` only copies `src/` for each package (to keep layer\ngranularity tight). `tests/` has to be mounted explicitly so\npytest can find them. Without it, `pytest -q` collects nothing\nand exits with code 5 (NO_TESTS_COLLECTED).")
         )
         .withFunction(
+          function("uv_workspace_shared_group_names", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("A package's own `dev` group replaces the workspace root's, as in `uv sync --package`.\n\nThe root's `lint` group still installs, since the package doesn't define one.")
+        )
+        .withFunction(
           function("uv_workspace_standalone_selective_extra", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("`extra=['viz']` installs only the viz extra's deps, not other extras or groups.")
         )

@@ -19,7 +19,7 @@ from dagger_clients.setuptools_package_dir import setuptools_package_dir
 from dagger_clients.tach import TachProject, tach
 from dagger_clients.twingate import twingate
 from dagger_clients.ty import TyWorkspace, ty
-from dagger_clients.uv import UvCooldownPolicy, UvUpgradeStrategy, uv
+from dagger_clients.uv import UvCooldownPolicy, UvUpgradeStrategy, UvWorkspaceBuilder, uv
 from dagger_clients.zensical import zensical
 
 _PYTEST_MODULE_REF = "github.com/dagger/pytest@main"
@@ -269,6 +269,7 @@ class TypesafeDaggerverse:
             tg.start_soon(_run, "dependency_layers", self.uv_workspace_dependency_layers)
             tg.start_soon(_run, "dependency_layer_cache", self.uv_workspace_dependency_layer_cache)
             tg.start_soon(_run, "dependency_layer_builds", self.uv_workspace_dependency_layer_builds)
+            tg.start_soon(_run, "shared_group_names", self.uv_workspace_shared_group_names)
             tg.start_soon(_run, "locked_packages", self.uv_workspace_locked_packages)
             tg.start_soon(
                 _run, "full_workspace_all_extras_all_groups", self.uv_workspace_full_workspace_all_extras_all_groups
@@ -1450,6 +1451,42 @@ print("DEPENDENCY_LAYER_CACHE_OK")
         output = await checker.with_exec(["python", "-c", script]).stdout()
         if "DEPENDENCY_LAYER_CACHE_OK" not in output:
             raise AssertionError(f"expected the uv.lock change to keep the dependency layer, got: {output!r}")
+
+    @function
+    async def uv_workspace_shared_group_names(self) -> None:
+        """A package's own `dev` group replaces the workspace root's, as in `uv sync --package`.
+
+        The root's `lint` group still installs, since the package doesn't define one.
+        """
+        # Every uv run leaves a random file, which stays the same only if the layer is reused.
+        shim = '#!/bin/sh\nhead -c 16 /dev/urandom | base64 > /uv-run\nexec /usr/local/bin/uv "$@"\n'
+        base = (
+            _base()
+            # `_base` has a uv older than 0.12.1, which always installs the root's group too.
+            .with_file("/usr/local/bin/uv", core().container().from_("ghcr.io/astral-sh/uv:0.13.14").file("/uv"))
+            .with_new_file("/shim/uv", shim, permissions=0o755)
+            .with_env_variable("PATH", "/shim:${PATH}", expand=True)
+        )
+        source = _src("uv/tests/_packages/shared-group-names")
+        pyproject = await source.file("my-app/pyproject.toml").contents()
+        bumped = source.with_new_file("my-app/pyproject.toml", pyproject.replace("0.1.0", "0.2.0"))
+
+        def remote(src: Directory) -> UvWorkspaceBuilder:
+            return (
+                uv(src.as_workspace())
+                .workspace(".")
+                .builder(base_container=base, packages=["my-app"], all_groups=True)
+                .with_remote_dependencies(prune_cache=False)
+            )
+
+        builder = remote(source)
+        if await builder.container().exists("my-app"):
+            raise AssertionError("with_remote_dependencies left the stub pyproject.toml in the image")
+        run = await builder.container().file("/uv-run").contents()
+        if run != await remote(bumped).container().file("/uv-run").contents():
+            raise AssertionError("a version change in my-app reinstalled its remote dependencies")
+        script = _assert_modules_script(present=["packaging", "idna"], absent=["six"])
+        await builder.with_dependencies().container().with_exec(["python", "-c", script]).sync()
 
     @function
     async def uv_workspace_full_workspace_all_extras_all_groups(self) -> None:
