@@ -711,19 +711,12 @@ class UvWorkspaceSource:
             if auto_install_uv and not await self._has_uv(ctr):
                 ctr = (await builder.with_uv(await self.uv_version())).container
 
-            ws_dir = self._ws_dir()
-            pyproject_contents, uv_lock_contents = await asyncio.gather(
-                ws_dir.file("pyproject.toml").contents(),
-                ws_dir.file("uv.lock").contents(),
-            )
+            python = python_request(python_version, await self._ws_dir().file("pyproject.toml").contents())
             ctr = await self._with_project_environment(
                 ctr,
-                python_request(python_version, pyproject_contents),
+                python,
                 default_base=base_container is None,
                 venv_relocatable=venv_relocatable,
                 activate_venv=activate_venv,
             )
-            ctr = ctr.with_new_file(posixpath.join(ws_ctr_path, "pyproject.toml"), pyproject_contents).with_new_file(
-                posixpath.join(ws_ctr_path, "uv.lock"), uv_lock_contents
-            )
-            return builder.with_container(await ctr.sync())
+            return await dataclasses.replace(builder, python=python, exporter=ctr).with_lock(ctr)

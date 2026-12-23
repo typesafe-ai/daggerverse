@@ -66,7 +66,7 @@ def _transitive_union(lock_data: dict[str, Any], packages: list[str], groups: se
     return OrderedDict(sorted(merged.items()))
 
 
-async def _read_manifests(manifests_dir: Directory) -> dict[str, str]:
+async def read_manifests(manifests_dir: Directory) -> dict[str, str]:
     """The contents of every `uv.lock` and `pyproject.toml` in `manifests_dir`, by path.
 
     Exported in one call and read locally, instead of one engine call per file.
@@ -293,7 +293,7 @@ class UvSyncPlan:
         """
         ws_dir = manifests_dir if workspace_path == "." else manifests_dir.directory(workspace_path)
         packages = [normalize_package_name(p) for p in (package or [])]
-        manifests = await _read_manifests(manifests_dir)
+        manifests = await read_manifests(manifests_dir)
 
         def manifest(root: str, name: str) -> str:
             return manifests[posixpath.normpath(posixpath.join(root, name))]

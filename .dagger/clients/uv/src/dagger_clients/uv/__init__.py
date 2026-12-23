@@ -3640,6 +3640,39 @@ class UvWorkspaceBuilder(_Type):
         _ctx = self._select("withDependencies", _args)
         return UvWorkspaceBuilder(_ctx)
 
+    def with_dependency_layer(self, packages: list[str]) -> _Self:
+        """
+        Install the selected `packages` in a separate image layer.
+
+        Use it for large dependencies such as CUDA wheels. Updating a package
+        in `uv.lock`
+        rebuilds the layer it is in and the layers after it, but not the ones
+        before.
+
+        Each call adds one layer. Select packages, extras and groups first,
+        and call it
+        before any step that changes the container. Packages from local paths
+        can't be in a
+        layer: their files aren't in the container yet.
+
+        Learn more in the
+        [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-
+        heavy-dependencies).
+
+        Parameters
+        ----------
+        packages:
+            Names or glob patterns of locked packages to install in the layer,
+            e.g. `nvidia-*`.
+        """
+        if not (isinstance(packages, list) and all(isinstance(_v0, str) for _v0 in packages)):
+            raise _type_error("UvWorkspaceBuilder.with_dependency_layer", "packages", packages, "list[str]")
+        _args = [
+            _Arg("packages", packages),
+        ]
+        _ctx = self._select("withDependencyLayer", _args)
+        return UvWorkspaceBuilder(_ctx)
+
     def with_exact(self) -> _Self:
         """
         This builder syncing exactly: `uv sync` removes packages the selection

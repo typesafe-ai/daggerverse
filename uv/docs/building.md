@@ -168,6 +168,37 @@ A module that reads more of the workspace than `uv` does can merge its own
 files into `inputs()` and pass the result to another module with
 `as_workspace()`, keeping that module's functions cached the same way.
 
+### Layers for heavy dependencies
+
+By default, all third-party packages are installed in a single image layer. Updating one
+package rebuilds the whole layer, including large packages such as `torch` that didn't
+change. Use `with_dependency_layer` to install large packages in separate layers:
+
+```python
+ctr = (
+    uv(ws)
+    .workspace(".")
+    .builder(packages=["my-app"])
+    .with_dependency_layer(["nvidia-*"])
+    .with_dependency_layer(["torch", "triton"])
+    .with_dependencies()
+    .container()
+)
+```
+
+Each call adds one layer, using the versions and hashes from `uv.lock`. Updating a package
+rebuilds the layer it is in and the layers after it. `with_dependencies` installs the
+remaining packages.
+
+- Select packages, extras and groups before calling `with_dependency_layer`. It only
+  installs selected packages.
+- Call it before any step that changes the container, such as `with_remote_dependencies`.
+  Later calls raise an error.
+- Packages from git, URLs and sdists are built in the layer, with the build settings from
+  `[tool.uv]`. Private git repositories need their credentials in `base_container`.
+- Packages from local paths can't be in a layer, because their files aren't in the
+  container yet.
+
 ## Supported build backends
 
 The module supports Python build backends such as `uv_build`, `hatchling`, `pdm-backend`, `flit_core`, or `poetry-core`.

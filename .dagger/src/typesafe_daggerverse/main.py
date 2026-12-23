@@ -265,6 +265,9 @@ class TypesafeDaggerverse:
             tg.start_soon(_run, "standalone_selective_group", self.uv_workspace_standalone_selective_group)
             tg.start_soon(_run, "no_install_packages", self.uv_workspace_no_install_packages)
             tg.start_soon(_run, "builder_selection", self.uv_workspace_builder_selection)
+            tg.start_soon(_run, "dependency_layers", self.uv_workspace_dependency_layers)
+            tg.start_soon(_run, "dependency_layer_cache", self.uv_workspace_dependency_layer_cache)
+            tg.start_soon(_run, "dependency_layer_builds", self.uv_workspace_dependency_layer_builds)
             tg.start_soon(_run, "locked_packages", self.uv_workspace_locked_packages)
             tg.start_soon(
                 _run, "full_workspace_all_extras_all_groups", self.uv_workspace_full_workspace_all_extras_all_groups
@@ -1287,6 +1290,118 @@ print("LAYER_CACHE_OK")
         )
         script = _assert_modules_script(present=["standalone_app", "six"], absent=["tabulate", "idna", "packaging"])
         await ctr.with_exec(["python", "-c", script]).stdout()
+
+    @function
+    async def uv_workspace_dependency_layers(self) -> None:
+        """`with_dependency_layer` installs only what is selected, into whichever environment the base has."""
+        unselected = ["idna", "six", "packaging"]
+        layered = _assert_modules_script(present=["tabulate"], absent=["standalone_app", *unselected])
+        installed = _assert_modules_script(present=["tabulate", "standalone_app"], absent=unselected)
+
+        async def build(base: Container | None) -> None:
+            builder = (
+                uv(_fixture("uv/tests/_packages/standalone-app"))
+                .workspace(".")
+                .builder(base_container=base, groups=["docs"], packages=["standalone-app"])
+                .with_extras(["viz"])
+                .with_no_install_packages(["six"])
+                .with_dependency_layer(["tab*", "idna"])
+                .with_dependency_layer(["six", "packaging"])
+            )
+            run = ["sh", "-ec", '"$UV_PROJECT_ENVIRONMENT/bin/python" -c "$0"']
+            await builder.container().with_exec([*run, layered]).sync()
+            await builder.with_dependencies().container().with_exec([*run, installed]).sync()
+
+        async with anyio.create_task_group() as tg:
+            tg.start_soon(build, None)  # a uv-managed Python
+            tg.start_soon(build, _base())  # the image's Python
+            tg.start_soon(build, _base().with_env_variable("UV_PROJECT_ENVIRONMENT", "/opt/venv"))  # not created yet
+
+        late = (
+            uv(_fixture("uv/tests/_packages/standalone-app"))
+            .workspace(".")
+            .builder(base_container=_base(), extras=["viz"])
+            .with_remote_dependencies()
+            .with_dependency_layer(["tabulate"])
+        )
+        try:
+            await late.container().sync()
+        except QueryError as e:
+            if "must come before" not in str(e):
+                raise
+        else:
+            raise AssertionError("expected a dependency layer on top of uv.lock to be refused")
+
+    @function
+    async def uv_workspace_dependency_layer_builds(self) -> None:
+        """`with_dependency_layer` builds git and sdist packages with the workspace's settings, so `uv sync` keeps them."""
+        builder = (
+            uv(_fixture("uv/tests/_packages/source-dependencies"))
+            .workspace(".")
+            .builder(base_container=_base())
+            .with_dependency_layer(["docopt", "iniconfig"])
+        )
+        in_modules = (
+            "cd /usr/local/lib/python3.14/site-packages; for module in docopt.py iniconfig/__init__.py; do {}; done"
+        )
+        # Reinstalling a package would undo the edit.
+        edited = builder.container().with_exec(["sh", "-ec", in_modules.format('echo "# layer" >> $module')])
+        synced = builder.with_container(edited).with_dependencies().container()
+        await synced.with_exec(["sh", "-ec", in_modules.format('grep "# layer" $module')]).sync()
+
+    @function
+    async def uv_workspace_dependency_layer_cache(self) -> None:
+        """A `uv.lock` change that leaves a dependency layer's packages alone keeps that layer."""
+        source = _src("uv/tests/_packages/standalone-app")
+        lock = await source.file("uv.lock").contents()
+        changed = source.with_new_file("uv.lock", lock + "\n# changed\n")
+        # Reinstalling the same packages can produce the same layer digest. Have every uv run
+        # leave a random file, so that equal digests mean the layer was reused.
+        shim = '#!/bin/sh\nhead -c 16 /dev/urandom > /uv-run\nexec /usr/local/bin/uv "$@"\n'
+        base = (
+            _base()
+            .with_new_file("/shim/uv", shim, permissions=0o755)
+            .with_env_variable("PATH", "/shim:${PATH}", expand=True)
+        )
+
+        def build(src: Directory) -> Container:
+            return (
+                uv(src.as_workspace())
+                .workspace(".")
+                .builder(base_container=base, extras=["viz", "net"])
+                .with_dependency_layer(["tabulate"])
+                .with_dependencies()
+                .container()
+            )
+
+        checker = core().container().from_("python:3.14-slim").with_workdir("/check")
+        for name, src in (("first", source), ("second", changed)):
+            checker = checker.with_file(f"/check/{name}.tar", build(src).as_tarball())
+        script = r"""
+import json, tarfile
+
+def layers_with(path, member):
+    with tarfile.open(path) as archive:
+        blob = lambda digest: archive.extractfile("blobs/" + digest.replace(":", "/"))
+        index = json.load(archive.extractfile("index.json"))
+        manifest = json.load(blob(index["manifests"][0]["digest"]))
+        found = []
+        for layer in manifest["layers"]:
+            with tarfile.open(fileobj=blob(layer["digest"])) as contents:
+                if any(name.endswith(member) for name in contents.getnames()):
+                    found.append(layer["digest"])
+        return found
+
+heavy = [layers_with(f"/check/{name}.tar", "/site-packages/tabulate/__init__.py") for name in ("first", "second")]
+other = [layers_with(f"/check/{name}.tar", "/site-packages/idna/__init__.py") for name in ("first", "second")]
+assert len(heavy[0]) == 1 and heavy[0] == heavy[1], heavy
+assert len(other[0]) == 1 and not set(heavy[0]) & set(other[0]), (heavy, other)
+assert other[0] != other[1], other
+print("DEPENDENCY_LAYER_CACHE_OK")
+"""
+        output = await checker.with_exec(["python", "-c", script]).stdout()
+        if "DEPENDENCY_LAYER_CACHE_OK" not in output:
+            raise AssertionError(f"expected the uv.lock change to keep the dependency layer, got: {output!r}")
 
     @function
     async def uv_workspace_full_workspace_all_extras_all_groups(self) -> None:

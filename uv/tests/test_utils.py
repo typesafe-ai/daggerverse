@@ -1,7 +1,11 @@
+import tomllib
+
 import pytest
 from uv.utils import (
     _DEFAULT_VERSION,
+    build_settings,
     debian_image_ref,
+    filter_pylock,
     format_audit_failure,
     image_ref,
     is_exact_version,
@@ -363,3 +367,80 @@ class TestPythonRequest:
 
     def test_none_without_either(self):
         assert python_request(None, "[tool.uv.workspace]\n") is None
+
+
+class TestBuildSettings:
+    def test_keeps_only_what_affects_builds(self):
+        pyproject = """
+[tool.uv]
+package = false
+no-build-isolation-package = ["flash-attn"]
+[tool.uv.sources]
+torch = { index = "pytorch" }
+[tool.uv.extra-build-dependencies]
+docopt = ["wheel"]
+"""
+        assert tomllib.loads(build_settings(pyproject)) == {
+            "no-build-isolation-package": ["flash-attn"],
+            "extra-build-dependencies": {"docopt": ["wheel"]},
+        }
+
+    def test_none(self):
+        assert build_settings("[project]\nname = 'app'\n") == ""
+
+
+class TestFilterPylock:
+    PYLOCK = """
+lock-version = "1.0"
+created-by = "uv"
+requires-python = ">=3.13"
+
+[[packages]]
+name = "nvidia-cublas"
+version = "13.1.0"
+marker = "sys_platform == 'linux'"
+index = "https://pypi.org/simple"
+wheels = [{ url = "https://example.com/nvidia_cublas.whl", upload-time = 2026-01-01T00:00:00Z, hashes = { sha256 = "aa" } }]
+
+[[packages]]
+name = "nvidia-sdist-only"
+version = "1.0"
+index = "https://pypi.org/simple"
+sdist = { url = "https://example.com/nvidia-sdist-only.tar.gz", hashes = { sha256 = "bb" } }
+
+[[packages]]
+name = "torch"
+version = "2.13.0"
+index = "https://pypi.org/simple"
+wheels = [{ url = "https://example.com/torch.whl", hashes = { sha256 = "cc" } }]
+
+[[packages]]
+name = "torch-git"
+version = "1.0"
+vcs = { type = "git", url = "https://github.com/org/repo", commit-id = "dd" }
+"""
+
+    def _names(self, patterns: list[str]) -> list[str]:
+        lock = filter_pylock(self.PYLOCK, patterns)
+        return [pkg["name"] for pkg in tomllib.loads(lock)["packages"]] if lock else []
+
+    def test_matches_any_pattern(self):
+        assert self._names(["nvidia-*", "torch"]) == ["nvidia-cublas", "nvidia-sdist-only", "torch"]
+
+    def test_includes_packages_built_from_source(self):
+        assert self._names(["*-sdist-only", "*-git"]) == ["nvidia-sdist-only", "torch-git"]
+
+    def test_normalizes_names(self):
+        assert self._names(["NVIDIA_cuBLAS"]) == ["nvidia-cublas"]
+
+    def test_no_matches(self):
+        assert filter_pylock(self.PYLOCK, ["missing"]) is None
+
+    def test_keeps_the_packages_as_locked(self):
+        lock = filter_pylock(self.PYLOCK, ["nvidia-*"])
+        assert lock is not None
+        assert tomllib.loads(lock)["packages"] == tomllib.loads(self.PYLOCK)["packages"][:2]
+
+    def test_ignores_changes_to_other_packages(self):
+        changed = self.PYLOCK.replace("2.13.0", "2.14.0").replace(">=3.13", ">=3.14")
+        assert filter_pylock(changed, ["nvidia-*"]) == filter_pylock(self.PYLOCK, ["nvidia-*"])

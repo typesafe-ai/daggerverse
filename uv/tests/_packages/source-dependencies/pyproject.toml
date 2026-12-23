@@ -1,0 +1,15 @@
+[project]
+name = "source-dependencies"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = ["docopt", "iniconfig"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+iniconfig = { git = "https://github.com/pytest-dev/iniconfig", tag = "v2.0.0" }
+
+# docopt only has an sdist.
+[tool.uv.extra-build-dependencies]
+docopt = ["wheel"]

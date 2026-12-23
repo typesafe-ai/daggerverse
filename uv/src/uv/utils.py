@@ -4,9 +4,11 @@ import re
 import tomllib
 from collections import OrderedDict, deque
 from collections.abc import Collection
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
+import tomlkit
 from packaging.specifiers import SpecifierSet
 from packaging.version import Version
 
@@ -350,6 +352,29 @@ def build_uv_sync_args(
         args.append("--inexact")
     if no_editable:
         args.append("--no-editable")
+    return args + build_uv_selection_args(
+        packages=packages,
+        extras=extras,
+        groups=groups,
+        all_extras=all_extras,
+        all_groups=all_groups,
+        all_packages=all_packages,
+        no_default_groups=no_default_groups,
+    )
+
+
+def build_uv_selection_args(
+    *,
+    packages: list[str],
+    extras: list[str],
+    groups: list[str],
+    all_extras: bool,
+    all_groups: bool,
+    all_packages: bool,
+    no_default_groups: bool,
+) -> list[str]:
+    """The flags selecting what to install, which `uv sync` and `uv export` share."""
+    args = []
     if no_default_groups:
         args.append("--no-default-groups")
     if all_extras:
@@ -365,3 +390,39 @@ def build_uv_sync_args(
     for package in packages:
         args += ["--package", package]
     return args
+
+
+# The `[tool.uv]` settings that affect how `uv sync` builds packages from source.
+_BUILD_SETTINGS = (
+    "config-settings",
+    "config-settings-package",
+    "extra-build-dependencies",
+    "extra-build-variables",
+    "no-binary",
+    "no-binary-package",
+    "no-build",
+    "no-build-isolation",
+    "no-build-isolation-package",
+    "no-build-package",
+)
+
+
+def build_settings(pyproject: str) -> str:
+    """The `[tool.uv]` settings of `pyproject` that affect source builds, as a `uv.toml`."""
+    settings = tomllib.loads(pyproject).get("tool", {}).get("uv", {})
+    return tomlkit.dumps({key: settings[key] for key in _BUILD_SETTINGS if key in settings})
+
+
+def filter_pylock(pylock: str, patterns: list[str]) -> str | None:
+    """`pylock` (`uv export --format pylock.toml`) with only the packages matching the name `patterns`, if any do.
+
+    Holds nothing but the matched packages, so it changes only when they do.
+    """
+    data = tomllib.loads(pylock)
+    patterns = [normalize_package_name(pattern) for pattern in patterns]
+    matched = [
+        pkg for pkg in data.get("packages", []) if any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)
+    ]
+    if not matched:
+        return None
+    return tomlkit.dumps({"lock-version": data["lock-version"], "created-by": data["created-by"], "packages": matched})
