@@ -267,6 +267,7 @@ class TypesafeDaggerverse:
             tg.start_soon(_run, "builder_selection", self.uv_workspace_builder_selection)
             tg.start_soon(_run, "dependency_layers", self.uv_workspace_dependency_layers)
             tg.start_soon(_run, "dependency_layer_cache", self.uv_workspace_dependency_layer_cache)
+            tg.start_soon(_run, "dependency_layer_builds", self.uv_workspace_dependency_layer_builds)
             tg.start_soon(_run, "locked_packages", self.uv_workspace_locked_packages)
             tg.start_soon(
                 _run, "full_workspace_all_extras_all_groups", self.uv_workspace_full_workspace_all_extras_all_groups
@@ -1330,6 +1331,23 @@ print("LAYER_CACHE_OK")
                 raise
         else:
             raise AssertionError("expected a dependency layer on top of uv.lock to be refused")
+
+    @function
+    async def uv_workspace_dependency_layer_builds(self) -> None:
+        """`with_dependency_layer` builds git and sdist packages with the workspace's settings, so `uv sync` keeps them."""
+        builder = (
+            uv(_fixture("uv/tests/_packages/source-dependencies"))
+            .workspace(".")
+            .builder(base_container=_base())
+            .with_dependency_layer(["docopt", "iniconfig"])
+        )
+        in_modules = (
+            "cd /usr/local/lib/python3.14/site-packages; for module in docopt.py iniconfig/__init__.py; do {}; done"
+        )
+        # Reinstalling a package would undo the edit.
+        edited = builder.container().with_exec(["sh", "-ec", in_modules.format('echo "# layer" >> $module')])
+        synced = builder.with_container(edited).with_dependencies().container()
+        await synced.with_exec(["sh", "-ec", in_modules.format('grep "# layer" $module')]).sync()
 
     @function
     async def uv_workspace_dependency_layer_cache(self) -> None:

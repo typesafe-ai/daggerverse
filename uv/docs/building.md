@@ -170,9 +170,9 @@ files into `inputs()` and pass the result to another module with
 
 ### Layers for heavy dependencies
 
-`with_remote_dependencies` installs every third-party package in one layer, so bumping any
-of them rebuilds that layer and pushes all of it again. When some are huge, such as
-`torch` and the CUDA libraries, give them layers of their own:
+By default, all third-party packages are installed in a single image layer. Updating one
+package rebuilds the whole layer, including large packages such as `torch` that didn't
+change. Use `with_dependency_layer` to install large packages in separate layers:
 
 ```python
 ctr = (
@@ -186,15 +186,18 @@ ctr = (
 )
 ```
 
-These layers go below `uv.lock`, so bumping any other package leaves them cached. Changing a
-layer's own packages rebuilds it and the layers after it. The packages come from `uv.lock`, with its
-versions, hashes and platform markers, and the sync that follows leaves them in place.
+Each call adds one layer, using the versions and hashes from `uv.lock`. Updating a package
+rebuilds the layer it is in and the layers after it. `with_dependencies` installs the
+remaining packages.
 
-- Call `with_dependency_layer` after selecting what to install, with `builder`'s arguments or
-  `with_extras`, `with_no_install_packages` and the like: a layer holds only selected packages.
-- Call it before the other steps. Once one has installed something or replaced the container, it raises an error.
-- Packages that aren't wheels from an index (git, URL and path sources, or only an sdist)
-  are left to `with_remote_dependencies`.
+- Select packages, extras and groups before calling `with_dependency_layer`. It only
+  installs selected packages.
+- Call it before any step that changes the container, such as `with_remote_dependencies`.
+  Later calls raise an error.
+- Packages from git, URLs and sdists are built in the layer, with the build settings from
+  `[tool.uv]`. Private git repositories need their credentials in `base_container`.
+- Packages from local paths can't be in a layer, because their files aren't in the
+  container yet.
 
 ## Supported build backends
 

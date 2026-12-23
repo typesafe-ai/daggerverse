@@ -421,6 +421,10 @@ type ModuleTypes {
             .withDescription("`builder` takes the selection as arguments, the same as the `with_*` calls.")
         )
         .withFunction(
+          function("uv_workspace_dependency_layer_builds", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
+            .withDescription("`with_dependency_layer` builds git and sdist packages with the workspace's settings, so `uv sync` keeps them.")
+        )
+        .withFunction(
           function("uv_workspace_dependency_layer_cache", typeDef.withOptional(true).withKind(TypeDefKind.VOID_KIND))
             .withDescription("A `uv.lock` change that leaves a dependency layer's packages alone keeps that layer.")
         )

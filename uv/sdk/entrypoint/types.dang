@@ -435,7 +435,7 @@ type ModuleTypes {
         )
         .withFunction(
           function("with_dependency_layer", typeDef.withObject("UvWorkspaceBuilder"))
-            .withDescription("Install the selected `packages` in a layer of their own, below `uv.lock`.\n\nFor heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs\neverything in one layer, which any change to `uv.lock` rebuilds, while changes to\nother packages leave this one alone.\n\nCall it after selecting what to install and before any other step, once per layer.\nPackages that don't come from an index as wheels are left to `with_remote_dependencies`.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).")
+            .withDescription("Install the selected `packages` in a separate image layer.\n\nUse it for large dependencies such as CUDA wheels. Updating a package in `uv.lock`\nrebuilds the layer it is in and the layers after it, but not the ones before.\n\nEach call adds one layer. Select packages, extras and groups first, and call it\nbefore any step that changes the container. Packages from local paths can't be in a\nlayer: their files aren't in the container yet.\n\nLearn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).")
             .withArg("packages", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
         )
         .withFunction(

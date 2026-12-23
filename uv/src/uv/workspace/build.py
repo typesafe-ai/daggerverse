@@ -11,7 +11,7 @@ from dagger.telemetry import get_tracer
 from dagger_clients.core import Container, Directory, core
 
 from uv.args import Extra, Group, LockTimeout, MaxCacheSize, NoInstallPackage, Package, PruneCache
-from uv.utils import _DEFAULT_VERSION, build_uv_selection_args, filter_pylock, image_ref, parse_indices
+from uv.utils import _DEFAULT_VERSION, build_settings, build_uv_selection_args, filter_pylock, image_ref, parse_indices
 from uv.workspace.build_backends import BACKENDS
 from uv.workspace.build_backends.base import BackendHooks
 from uv.workspace.build_backends.handler import HandlerHooks
@@ -35,9 +35,9 @@ _SOURCE_DATE_EPOCH = "315532800"
 _SOURCES_MTIME = 4102444800
 # Where `dist` has `uv build` write the distributions.
 _DIST_DIR = "/tmp/uv-dist"
-# Where `with_dependency_layer` mounts the manifests it exports from, and the lock it installs.
+# Where `with_dependency_layer` mounts the manifests it exports from, and the lock and settings it installs with.
 _EXPORT_DIR = "/tmp/uv-export"
-_LAYER_LOCK = "/tmp/uv-layer/pylock.toml"
+_LAYER_DIR = "/tmp/uv-layer"
 
 
 def _module_stubs(pkg: LocalPackage) -> list[str]:
@@ -93,8 +93,10 @@ class UvWorkspaceBuilder:
     ] = field(default=None)
 
     # Not `field()`s: internal state.
-    # `container` from before `uv.lock` was copied in, until a step replaces it.
+    # `container` without `uv.lock`, for `with_dependency_layer` to install in. None once a step changes `container`.
     unlocked: Container | None = None
+    # `unlocked` without any layers. `uv export` runs here, so Dagger caches it across layers.
+    exporter: Container | None = None
     # The Python `builder` prepared the environment with.
     python: str | None = None
 
@@ -238,21 +240,21 @@ class UvWorkspaceBuilder:
             list[str], Doc("Names or glob patterns of locked packages to install in the layer, e.g. `nvidia-*`.")
         ],
     ) -> UvWorkspaceBuilder:
-        """Install the selected `packages` in a layer of their own, below `uv.lock`.
+        """Install the selected `packages` in a separate image layer.
 
-        For heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs
-        everything in one layer, which any change to `uv.lock` rebuilds, while changes to
-        other packages leave this one alone.
+        Use it for large dependencies such as CUDA wheels. Updating a package in `uv.lock`
+        rebuilds the layer it is in and the layers after it, but not the ones before.
 
-        Call it after selecting what to install and before any other step, once per layer.
-        Packages that don't come from an index as wheels are left to `with_remote_dependencies`.
+        Each call adds one layer. Select packages, extras and groups first, and call it
+        before any step that changes the container. Packages from local paths can't be in a
+        layer: their files aren't in the container yet.
 
         Learn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).
         """
         if self.unlocked is None:
             msg = (
-                "with_dependency_layer must come before the steps that install or replace the container: "
-                "a layer on top of uv.lock would be rebuilt whenever it changes."
+                "with_dependency_layer must come before any step that changes the container, "
+                "such as with_remote_dependencies."
             )
             raise ValueError(msg)
         if self.plan is None:
@@ -260,7 +262,7 @@ class UvWorkspaceBuilder:
             return await (await self._planned()).with_dependency_layer(packages)
 
         with get_tracer().start_as_current_span(f"install dependency layer: {', '.join(packages)}") as span:
-            lock = filter_pylock(await self._export_pylock(self.unlocked), packages)
+            lock = filter_pylock(await self._export_pylock(self.exporter or self.unlocked), packages)
             if lock is None:
                 message = f"The dependency layer {packages} matches none of the selected packages."
                 logger.warning(message)
@@ -274,13 +276,13 @@ class UvWorkspaceBuilder:
             if not await ctr.exists(interpreter):
                 # `uv sync` creates a missing environment, `uv pip install` doesn't.
                 ctr = ctr.with_exec(["uv", "venv", *(["--python", self.python] if self.python else []), environment])
-            install = ["uv", "pip", "install", "--python", interpreter, "--break-system-packages", "--link-mode=copy"]
-            install += [*await self._index_args(), "--preview-features", "pylock", "-r", _LAYER_LOCK]
-            ctr = (
-                ctr.with_mounted_file(_LAYER_LOCK, core().directory().with_new_file("lock", lock).file("lock"))
-                .with_exec(install)
-                .without_mount(_LAYER_LOCK)
-            )
+            # `uv sync` reinstalls packages that were built with other settings than the workspace's.
+            settings = build_settings(await self._manifests_root().file("pyproject.toml").contents())
+            inputs = core().directory().with_new_file("pylock.toml", lock).with_new_file("uv.toml", settings)
+            install = ["uv", "pip", "install", "--directory", _LAYER_DIR, "--python", interpreter]
+            install += ["--break-system-packages", "--link-mode=copy", *await self._index_args()]
+            install += ["--preview-features", "pylock", "-r", "pylock.toml"]
+            ctr = ctr.with_mounted_directory(_LAYER_DIR, inputs).with_exec(install).without_mount(_LAYER_DIR)
             return await self.with_lock(await ctr.sync())
 
     async def _export_pylock(self, ctr: Container) -> str:

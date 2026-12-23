@@ -719,4 +719,4 @@ class UvWorkspaceSource:
                 venv_relocatable=venv_relocatable,
                 activate_venv=activate_venv,
             )
-            return await dataclasses.replace(builder, python=python).with_lock(ctr)
+            return await dataclasses.replace(builder, python=python, exporter=ctr).with_lock(ctr)

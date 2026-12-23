@@ -3662,14 +3662,14 @@ func (r *UvWorkspaceBuilder) WithDependencies(opts ...UvWorkspaceBuilderWithDepe
 	}
 }
 
-// Install the selected `packages` in a layer of their own, below `uv.lock`.
+// Install the selected `packages` in a separate image layer.
 //
-// For heavy dependencies such as CUDA wheels: `with_remote_dependencies` installs
-// everything in one layer, which any change to `uv.lock` rebuilds, while changes to
-// other packages leave this one alone.
+// Use it for large dependencies such as CUDA wheels. Updating a package in `uv.lock`
+// rebuilds the layer it is in and the layers after it, but not the ones before.
 //
-// Call it after selecting what to install and before any other step, once per layer.
-// Packages that don't come from an index as wheels are left to `with_remote_dependencies`.
+// Each call adds one layer. Select packages, extras and groups first, and call it
+// before any step that changes the container. Packages from local paths can't be in a
+// layer: their files aren't in the container yet.
 //
 // Learn more in the [docs](https://daggerverse.docs.typesafe.ai/uv/building/#layers-for-heavy-dependencies).
 func (r *UvWorkspaceBuilder) WithDependencyLayer(packages []string) *UvWorkspaceBuilder { // uv (../../:0:0)

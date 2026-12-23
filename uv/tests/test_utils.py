@@ -3,6 +3,7 @@ import tomllib
 import pytest
 from uv.utils import (
     _DEFAULT_VERSION,
+    build_settings,
     debian_image_ref,
     filter_pylock,
     format_audit_failure,
@@ -368,6 +369,26 @@ class TestPythonRequest:
         assert python_request(None, "[tool.uv.workspace]\n") is None
 
 
+class TestBuildSettings:
+    def test_keeps_only_what_affects_builds(self):
+        pyproject = """
+[tool.uv]
+package = false
+no-build-isolation-package = ["flash-attn"]
+[tool.uv.sources]
+torch = { index = "pytorch" }
+[tool.uv.extra-build-dependencies]
+docopt = ["wheel"]
+"""
+        assert tomllib.loads(build_settings(pyproject)) == {
+            "no-build-isolation-package": ["flash-attn"],
+            "extra-build-dependencies": {"docopt": ["wheel"]},
+        }
+
+    def test_none(self):
+        assert build_settings("[project]\nname = 'app'\n") == ""
+
+
 class TestFilterPylock:
     PYLOCK = """
 lock-version = "1.0"
@@ -404,10 +425,10 @@ vcs = { type = "git", url = "https://github.com/org/repo", commit-id = "dd" }
         return [pkg["name"] for pkg in tomllib.loads(lock)["packages"]] if lock else []
 
     def test_matches_any_pattern(self):
-        assert self._names(["nvidia-*", "torch"]) == ["nvidia-cublas", "torch"]
+        assert self._names(["nvidia-*", "torch"]) == ["nvidia-cublas", "nvidia-sdist-only", "torch"]
 
-    def test_leaves_out_what_is_not_an_index_wheel(self):
-        assert self._names(["*"]) == ["nvidia-cublas", "torch"]
+    def test_includes_packages_built_from_source(self):
+        assert self._names(["*-sdist-only", "*-git"]) == ["nvidia-sdist-only", "torch-git"]
 
     def test_normalizes_names(self):
         assert self._names(["NVIDIA_cuBLAS"]) == ["nvidia-cublas"]
@@ -418,7 +439,7 @@ vcs = { type = "git", url = "https://github.com/org/repo", commit-id = "dd" }
     def test_keeps_the_packages_as_locked(self):
         lock = filter_pylock(self.PYLOCK, ["nvidia-*"])
         assert lock is not None
-        assert tomllib.loads(lock)["packages"] == tomllib.loads(self.PYLOCK)["packages"][:1]
+        assert tomllib.loads(lock)["packages"] == tomllib.loads(self.PYLOCK)["packages"][:2]
 
     def test_ignores_changes_to_other_packages(self):
         changed = self.PYLOCK.replace("2.13.0", "2.14.0").replace(">=3.13", ">=3.14")

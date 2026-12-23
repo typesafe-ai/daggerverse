@@ -392,19 +392,36 @@ def build_uv_selection_args(
     return args
 
 
+# The `[tool.uv]` settings that affect how `uv sync` builds packages from source.
+_BUILD_SETTINGS = (
+    "config-settings",
+    "config-settings-package",
+    "extra-build-dependencies",
+    "extra-build-variables",
+    "no-binary",
+    "no-binary-package",
+    "no-build",
+    "no-build-isolation",
+    "no-build-isolation-package",
+    "no-build-package",
+)
+
+
+def build_settings(pyproject: str) -> str:
+    """The `[tool.uv]` settings of `pyproject` that affect source builds, as a `uv.toml`."""
+    settings = tomllib.loads(pyproject).get("tool", {}).get("uv", {})
+    return tomlkit.dumps({key: settings[key] for key in _BUILD_SETTINGS if key in settings})
+
+
 def filter_pylock(pylock: str, patterns: list[str]) -> str | None:
     """`pylock` (`uv export --format pylock.toml`) with only the packages matching the name `patterns`, if any do.
 
-    Keeps only wheels from an index: `uv sync` installs the rest, as it knows the
-    workspace's sources and build settings. Holds nothing but the matched packages, so it
-    changes only when they do.
+    Holds nothing but the matched packages, so it changes only when they do.
     """
     data = tomllib.loads(pylock)
     patterns = [normalize_package_name(pattern) for pattern in patterns]
     matched = [
-        pkg
-        for pkg in data.get("packages", [])
-        if "index" in pkg and "wheels" in pkg and any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)
+        pkg for pkg in data.get("packages", []) if any(fnmatchcase(pkg["name"], pattern) for pattern in patterns)
     ]
     if not matched:
         return None
