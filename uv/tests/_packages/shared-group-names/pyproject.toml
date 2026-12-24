@@ -1,6 +1,9 @@
 [tool.uv.workspace]
-members = ["my-app"]
+members = ["my-app", "my-helper"]
+
+[tool.uv.sources]
+my-helper = { workspace = true }
 
 [dependency-groups]
 dev = ["six"]
-lint = ["idna"]
+lint = ["idna", "my-helper"]

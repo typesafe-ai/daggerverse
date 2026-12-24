@@ -1456,7 +1456,8 @@ print("DEPENDENCY_LAYER_CACHE_OK")
     async def uv_workspace_shared_group_names(self) -> None:
         """A package's own `dev` group replaces the workspace root's, as in `uv sync --package`.
 
-        The root's `lint` group still installs, since the package doesn't define one.
+        The root's `lint` group still installs, since the package doesn't define one. It has
+        a workspace package, whose source must be in the container.
         """
         # Every uv run leaves a random file, which stays the same only if the layer is reused.
         shim = '#!/bin/sh\nhead -c 16 /dev/urandom | base64 > /uv-run\nexec /usr/local/bin/uv "$@"\n'
@@ -1473,7 +1474,7 @@ print("DEPENDENCY_LAYER_CACHE_OK")
 
         def remote(src: Directory) -> UvWorkspaceBuilder:
             return (
-                uv(src.as_workspace())
+                uv(uv(src.as_workspace()).package_inputs(".", "my-app").as_workspace())
                 .workspace(".")
                 .builder(base_container=base, packages=["my-app"], all_groups=True)
                 .with_remote_dependencies(prune_cache=False)
@@ -1485,7 +1486,7 @@ print("DEPENDENCY_LAYER_CACHE_OK")
         run = await builder.container().file("/uv-run").contents()
         if run != await remote(bumped).container().file("/uv-run").contents():
             raise AssertionError("a version change in my-app reinstalled its remote dependencies")
-        script = _assert_modules_script(present=["packaging", "idna"], absent=["six"])
+        script = _assert_modules_script(present=["packaging", "idna", "my_helper.source"], absent=["six"])
         await builder.with_dependencies().container().with_exec(["python", "-c", script]).sync()
 
     @function

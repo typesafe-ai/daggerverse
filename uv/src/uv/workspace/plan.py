@@ -14,6 +14,7 @@ from dagger_clients.core import Directory
 from uv.utils import (
     build_uv_sync_args,
     find_transitive_local_deps,
+    group_names,
     import_name,
     normalize_package_name,
     parse_local_packages,
@@ -80,12 +81,42 @@ async def read_manifests(manifests_dir: Directory) -> dict[str, str]:
         }
 
 
+def _root_group_deps(
+    lock_data: dict[str, Any],
+    root_package: str | None,
+    package_groups: list[set[str]],
+    requested: set[str] | None,
+    selected: set[str] | None,
+) -> list[str]:
+    """What `uv sync --package` installs from the workspace root's dependency groups.
+
+    `package_groups` has the names of the groups each selected package defines. `selected`
+    is `requested` plus the default groups, and None stands for all groups. As of uv 0.12.2:
+
+    - With one package, uv installs the requested groups that the package doesn't define.
+    - With several, it installs the selected groups, but only if the root has no `[project]`.
+    """
+    root_groups: dict[str, list[dict[str, Any]]] = lock_data.get("manifest", {}).get("dependency-groups", {})
+    for pkg in lock_data.get("package", []):
+        if pkg["name"] == root_package:
+            root_groups = pkg.get("dev-dependencies", {})
+
+    if len(package_groups) == 1:
+        names = (root_groups.keys() if requested is None else requested) - package_groups[0]
+    elif root_package is None:
+        names = root_groups.keys() if selected is None else selected
+    else:
+        names = set()
+    return sorted({dep["name"] for name in names for dep in root_groups.get(name, [])})
+
+
 def _discover_local_packages(
     lock_data: dict[str, Any],
     packages: list[str],
     all_packages: bool,
     default_package: str | None,
     groups: set[str] | None,
+    root_group_deps: list[str],
     workspace_path: str,
     pyproject_paths: list[str],
 ) -> tuple[OrderedDict[str, str], OrderedDict[str, str]]:
@@ -98,7 +129,7 @@ def _discover_local_packages(
     `all_packages` is set, the union of the explicit `packages`' transitive
     local deps when given, otherwise the transitive local deps of
     `default_package` (the current package, à la a bare `uv sync`). Only the
-    targets' own selected dependency `groups` are followed.
+    targets' own selected dependency `groups` are followed, and `root_group_deps`.
     """
     with get_tracer().start_as_current_span("discover local packages") as span:
         all_local = _match_reachable(parse_local_packages(lock_data), workspace_path, pyproject_paths)
@@ -108,9 +139,9 @@ def _discover_local_packages(
             # create()'s require_package_selection guarantees a target here:
             # the explicit packages, or the current (workspace-root) package.
             targets = packages or ([default_package] if default_package else [])
-            needed_local = _match_reachable(
-                _transitive_union(lock_data, targets, groups), workspace_path, pyproject_paths
-            )
+            needed = _transitive_union(lock_data, targets, groups)
+            needed.update(_transitive_union(lock_data, root_group_deps, set()))
+            needed_local = _match_reachable(OrderedDict(sorted(needed.items())), workspace_path, pyproject_paths)
 
         span.set_attribute("packages.all", len(all_local))
         span.set_attribute("packages.needed", len(needed_local))
@@ -311,8 +342,15 @@ class UvSyncPlan:
 
         groups = selected_groups(root_pyproject, group or [], all_groups, no_default_groups)
         pyproject_paths = [path for path in manifests if posixpath.basename(path) == "pyproject.toml"]
+        root_group_deps: list[str] = []
+        if packages and not all_packages:
+            paths = parse_local_packages(lock_data)
+            pyprojects = [posixpath.join(workspace_path, paths.get(p, p), "pyproject.toml") for p in set(packages)]
+            package_groups = [group_names(manifests.get(posixpath.normpath(path), "")) for path in pyprojects]
+            requested = None if all_groups else {normalize_package_name(name) for name in group or []}
+            root_group_deps = _root_group_deps(lock_data, default_package, package_groups, requested, groups)
         all_local, needed_local = _discover_local_packages(
-            lock_data, packages, all_packages, default_package, groups, workspace_path, pyproject_paths
+            lock_data, packages, all_packages, default_package, groups, root_group_deps, workspace_path, pyproject_paths
         )
         project_sources = {project.path: project.source for project in projects}
         src_entries = {posixpath.normpath(path) for path in src_paths}

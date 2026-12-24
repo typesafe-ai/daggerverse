@@ -5,11 +5,15 @@ requires-python = ">=3.14"
 [manifest]
 members = [
     "my-app",
+    "my-helper",
 ]
 
 [manifest.dependency-groups]
 dev = [{ name = "six" }]
-lint = [{ name = "idna" }]
+lint = [
+    { name = "idna" },
+    { name = "my-helper", editable = "my-helper" },
+]
 
 [[package]]
 name = "idna"
@@ -34,6 +38,11 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [{ name = "packaging" }]
+
+[[package]]
+name = "my-helper"
+version = "0.1.0"
+source = { editable = "my-helper" }
 
 [[package]]
 name = "packaging"
