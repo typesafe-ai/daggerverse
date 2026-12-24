@@ -12,7 +12,15 @@ from dagger_clients.core import Container, Directory, core
 
 from uv.args import Extra, Group, LockTimeout, MaxCacheSize, NoInstallPackage, Package, PruneCache
 from uv.bytecode import sync_compiling_once
-from uv.utils import _DEFAULT_VERSION, build_settings, build_uv_selection_args, filter_pylock, image_ref, parse_indices
+from uv.utils import (
+    _DEFAULT_VERSION,
+    build_settings,
+    build_uv_selection_args,
+    filter_pylock,
+    group_names,
+    image_ref,
+    parse_indices,
+)
 from uv.workspace.build_backends import BACKENDS
 from uv.workspace.build_backends.base import BackendHooks
 from uv.workspace.build_backends.handler import HandlerHooks
@@ -341,15 +349,44 @@ class UvWorkspaceBuilder:
         if self.plan is None:
             return await (await self._planned()).with_remote_dependencies(prune_cache, max_cache_size, lock_timeout)
 
+        stubs = await self._group_stubs()
+
         async def sync(ctr: Container, extra: list[str]) -> Container:
             args = [*self._sync_args(), "--no-install-local", *extra]
-            step = self.with_container(ctr)
-            return (await step._exec_step("install remote dependencies", args, {"uv.sync_args": args})).container
+            for path, stub in stubs.items():
+                ctr = ctr.with_mounted_file(path, core().file("pyproject.toml", stub))
+            step = await self.with_container(ctr)._exec_step(
+                "install remote dependencies", args, {"uv.sync_args": args}
+            )
+            ctr = step.container
+            for path in stubs:
+                ctr = ctr.without_mount(path)
+            return ctr
 
         build = self.with_container(await sync_compiling_once(self.container, sync))
         if prune_cache:
             build = await build.with_cache_prune(max_cache_size=max_cache_size, lock_timeout=lock_timeout)
         return build
+
+    async def _group_stubs(self) -> dict[str, str]:
+        """A minimal `pyproject.toml` for each selected package that shares a group name with the workspace root.
+
+        Since 0.12.1, uv installs the root's group only when the selected package doesn't
+        define one of that name. Without the package's `pyproject.toml` in the container, uv
+        can't tell that it does, and installs both. The stub names only the shared groups, so
+        that other changes to the package's `pyproject.toml` keep the layer.
+        """
+        plan = self._resolved_plan()
+        root = group_names(await self._manifests_root().file("pyproject.toml").contents())
+        workdir = await self.container.workdir()
+        stubs = {}
+        for pkg in plan.all_local:
+            shared = sorted(root & group_names(pkg.pyproject_contents))
+            if pkg.name in plan.packages and pkg.path != "." and shared:
+                lines = ["[project]", f'name = "{pkg.name}"', 'version = "0"', "", "[dependency-groups]"]
+                path = posixpath.normpath(posixpath.join(workdir, pkg.path, "pyproject.toml"))
+                stubs[path] = "\n".join([*lines, *(f"{group} = []" for group in shared), ""])
+        return stubs
 
     @function
     async def with_cache_prune(

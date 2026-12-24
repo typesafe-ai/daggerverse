@@ -141,6 +141,16 @@ def selected_groups(content: str, groups: list[str], all_groups: bool, no_defaul
     return set(groups) | set(default)
 
 
+def group_names(content: str) -> set[str]:
+    """The dependency groups a pyproject.toml defines, normalized.
+
+    `[tool.uv] dev-dependencies` is the older way to define `dev`.
+    """
+    data = tomllib.loads(content)
+    names = {normalize_package_name(name) for name in data.get("dependency-groups", {})}
+    return names | ({"dev"} if "dev-dependencies" in data.get("tool", {}).get("uv", {}) else set())
+
+
 def python_request(python_version: str | None, pyproject: str) -> str | None:
     """The Python to provision: the `.python-version` pin, else `[project].requires-python`.
 

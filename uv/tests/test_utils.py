@@ -7,6 +7,7 @@ from uv.utils import (
     debian_image_ref,
     filter_pylock,
     format_audit_failure,
+    group_names,
     image_ref,
     is_exact_version,
     minimal_compatible_version,
@@ -37,6 +38,19 @@ class TestRequirePackageSelection:
     def test_pure_root_no_selection_raises(self):
         with pytest.raises(ValueError, match="pure workspace root"):
             require_package_selection([], False, None)
+
+
+class TestGroupNames:
+    @pytest.mark.parametrize(
+        ("pyproject", "expected"),
+        [
+            ("", set()),
+            ('[dependency-groups]\ndev = ["six"]\nMy_Lint = []\n', {"dev", "my-lint"}),
+            ('[tool.uv]\ndev-dependencies = ["six"]\n', {"dev"}),
+        ],
+    )
+    def test_names(self, pyproject: str, expected: set[str]):
+        assert group_names(pyproject) == expected
 
 
 class TestSelectedGroups:

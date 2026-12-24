@@ -1,0 +1,6 @@
+[tool.uv.workspace]
+members = ["my-app"]
+
+[dependency-groups]
+dev = ["six"]
+lint = ["idna"]
