@@ -8,7 +8,7 @@ from typing import Annotated, Any
 
 import anyio
 import yaml
-from dagger import Doc, QueryError, check, function, object_type
+from dagger import Doc, QueryError, check, collection, function, get, keys, object_type
 from dagger.telemetry import get_tracer
 from dagger_clients.core import Changeset, Check, Container, Directory, ReturnType, Service, Workspace, core
 from dagger_clients.deptry import deptry
@@ -138,6 +138,74 @@ def _deptry_lock(root: str, source: str, groups: dict[str, list[str]]) -> str:
             f'\n[[package]]\nname = "deptry"\nversion = "{v}"\nsource = {{ registry = "https://pypi.org/simple" }}\n'
         )
     return lock
+
+
+@object_type
+class UvRealWorldProject:
+    """An open-source project the `uv` module must build, cloned at its pinned commit."""
+
+    # The project's entry in `real-world.yaml`.
+    config: dict[str, Any]
+
+    async def _build(self, *, no_editable: bool) -> None:
+        """Install the project's packages, then import its declared modules."""
+        config = self.config
+        source = core().git(f"https://github.com/{config['repo']}").commit(config["rev"]).tree()
+        names = [
+            tomllib.loads(await source.file(f"{path}/pyproject.toml").contents())["project"]["name"]
+            for path in config["packages"]
+        ]
+        base = core().container().from_(config["base"]) if "base" in config else None
+        project_uv = uv(source.as_workspace())
+        builtin = project_uv.build_backend_handlers()
+        handlers = []
+        for backend, packages in config.get("handlers", {}).items():
+            handler = getattr(builtin, backend)()
+            for name, extra_build_inputs in packages.items():
+                handler = handler.with_package_config(name=name, extra_build_inputs=extra_build_inputs)
+            handlers.append(handler)
+        builder = (
+            project_uv.with_build_backend_handlers(handlers)
+            .workspace(".")
+            .builder(no_editable=no_editable, base_container=base)
+            .with_packages(names)
+        )
+        for method in config.get("builder", []):
+            builder = getattr(builder, method)()
+        ctr = await builder.with_dependencies().container()
+        script = "".join(f"import {module}\n" for module in config["imports"])
+        # Isolated (`-I`), so the installed package is imported rather than the source
+        # in the working directory, which lacks a compiled extension.
+        await ctr.with_exec(["uv", "run", "--no-sync", "python", "-I", "-c", script]).sync()
+
+    @check
+    @function
+    async def editable(self) -> None:
+        """An editable install of the project builds, and its declared modules import."""
+        await self._build(no_editable=False)
+
+    @check
+    @function
+    async def no_editable(self) -> None:
+        """A non-editable install of the project builds, and its declared modules import."""
+        await self._build(no_editable=True)
+
+
+@object_type
+@collection
+class UvRealWorldProjects:
+    """The projects in `uv/tests/real-world.yaml`, keyed by GitHub `owner/name`."""
+
+    repos: Annotated[list[str], Doc("GitHub `owner/name` of each project")] = keys()
+
+    # Their entries in `real-world.yaml`.
+    configs: list[dict[str, Any]]
+
+    @function
+    @get
+    def project(self, repo: Annotated[str, Doc("GitHub `owner/name` of the project")]) -> UvRealWorldProject:
+        """The project at `repo`."""
+        return UvRealWorldProject(config=next(config for config in self.configs if config["repo"] == repo))
 
 
 @object_type
@@ -1114,59 +1182,11 @@ print("COMPILED_ONCE")
             for path in expected:
                 assert await scaffold.file(path).contents() == path
 
-    @check
     @function
-    async def uv_real_world(
-        self,
-        repo: Annotated[str | None, Doc("Only build this `owner/name` entry")] = None,
-    ) -> None:
-        """Build the pinned open-source projects in `uv/tests/real-world.yaml`.
-
-        Each project is cloned at its pinned commit and installed both editable
-        and non-editable (plus any extra `install` options), then its declared
-        modules must import.
-        """
-        projects = yaml.safe_load(await _src("uv/tests").file(_REAL_WORLD_PROJECTS).contents())
-        if repo is not None:
-            projects = [p for p in projects if p["repo"] == repo]
-            if not projects:
-                raise ValueError(f"no entry for {repo!r} in {_REAL_WORLD_PROJECTS}")
-        tracer = get_tracer()
-
-        async def _build(project: dict[str, Any], no_editable: bool) -> None:
-            with tracer.start_as_current_span(f"{project['repo']} (no_editable={no_editable})"):
-                source = core().git(f"https://github.com/{project['repo']}").commit(project["rev"]).tree()
-                names = [
-                    tomllib.loads(await source.file(f"{path}/pyproject.toml").contents())["project"]["name"]
-                    for path in project["packages"]
-                ]
-                base = core().container().from_(project["base"]) if "base" in project else None
-                project_uv = uv(source.as_workspace())
-                builtin = project_uv.build_backend_handlers()
-                handlers = []
-                for backend, packages in project.get("handlers", {}).items():
-                    handler = getattr(builtin, backend)()
-                    for name, extra_build_inputs in packages.items():
-                        handler = handler.with_package_config(name=name, extra_build_inputs=extra_build_inputs)
-                    handlers.append(handler)
-                builder = (
-                    project_uv.with_build_backend_handlers(handlers)
-                    .workspace(".")
-                    .builder(no_editable=no_editable, base_container=base)
-                    .with_packages(names)
-                )
-                for method in project.get("builder", []):
-                    builder = getattr(builder, method)()
-                ctr = await builder.with_dependencies().container()
-                script = "".join(f"import {module}\n" for module in project["imports"])
-                # Isolated (`-I`), so the installed package is imported rather than the source
-                # in the working directory, which lacks a compiled extension.
-                await ctr.with_exec(["uv", "run", "--no-sync", "python", "-I", "-c", script]).sync()
-
-        async with anyio.create_task_group() as tg:
-            for project in projects:
-                for no_editable in (False, True):
-                    tg.start_soon(_build, project, no_editable)
+    async def uv_real_world(self) -> UvRealWorldProjects:
+        """The pinned open-source projects in `uv/tests/real-world.yaml`, which the `uv` module must build."""
+        configs = yaml.safe_load(await _src("uv/tests").file(_REAL_WORLD_PROJECTS).contents())
+        return UvRealWorldProjects(repos=[config["repo"] for config in configs], configs=configs)
 
     @function
     async def uv_workspace_auto_install_uv(self) -> None:
