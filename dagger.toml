@@ -47,7 +47,7 @@ exclude = ["**/tests/_packages/**"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
-source = "github.com/dagger/python-sdk@1222ddeb1fa5dd56c5800256cfb29078d7e9ed21"
+source = "github.com/dagger/python-sdk@v1.14.1"
 
 [sdks.python]
 module = "python-sdk"
