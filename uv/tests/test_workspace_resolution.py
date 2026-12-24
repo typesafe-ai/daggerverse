@@ -4,13 +4,14 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, ClassVar
 
+import pytest
 from uv.utils import (
     build_uv_sync_args,
     find_transitive_local_deps,
     normalize_package_name,
     parse_local_packages,
 )
-from uv.workspace.plan import _match_reachable, _module_name
+from uv.workspace.plan import _match_reachable, _module_name, _root_group_deps
 
 FIXTURES = Path(__file__).parent / "_packages"
 
@@ -617,3 +618,36 @@ class TestGroupSelection:
 
     def test_dependency_groups_apply_to_the_target(self):
         assert set(find_transitive_local_deps(_GROUPS_LOCK, "lib", {"dev"})) == {"lib", "lib-test-helper"}
+
+
+_ROOT_GROUPS = {"dev": [{"name": "helper"}, {"name": "six"}], "lint": [{"name": "linter"}]}
+_ALL_DEPS = ["helper", "linter", "six"]
+
+
+class TestRootGroupDeps:
+    """The expected values are what uv 0.13.14 and 0.14.0 install."""
+
+    @pytest.mark.parametrize(
+        ("package_groups", "requested", "selected", "with_project", "without_project"),
+        [
+            pytest.param([set()], None, None, _ALL_DEPS, _ALL_DEPS, id="all-groups"),
+            pytest.param([set()], {"lint"}, {"dev", "lint"}, ["linter"], ["linter"], id="one-group"),
+            pytest.param([set()], set(), {"dev"}, [], [], id="default-groups"),
+            pytest.param([{"dev"}], None, None, ["linter"], ["linter"], id="own-dev-all-groups"),
+            pytest.param([{"dev"}], {"dev"}, {"dev"}, [], [], id="own-dev"),
+            pytest.param([{"dev"}, set()], None, None, [], _ALL_DEPS, id="two-packages-all-groups"),
+            pytest.param([{"dev"}, set()], set(), {"dev"}, [], ["helper", "six"], id="two-packages-default-groups"),
+        ],
+    )
+    def test_selection(
+        self,
+        package_groups: list[set[str]],
+        requested: set[str] | None,
+        selected: set[str] | None,
+        with_project: list[str],
+        without_project: list[str],
+    ):
+        project_root = {"package": [{"name": "root", "source": {"virtual": "."}, "dev-dependencies": _ROOT_GROUPS}]}
+        bare_root = {"manifest": {"dependency-groups": _ROOT_GROUPS}}
+        assert _root_group_deps(project_root, "root", package_groups, requested, selected) == with_project
+        assert _root_group_deps(bare_root, None, package_groups, requested, selected) == without_project
