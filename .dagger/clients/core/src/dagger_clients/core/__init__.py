@@ -154,11 +154,10 @@ class ChangesetMergeConflict(_Enum):
 
 
 class ChangesetsMergeConflict(_Enum):
-    """Strategy to use when merging multiple changesets with git octopus
-    merge."""
+    """Strategy to use when merging multiple changesets."""
 
     FAIL = 'FAIL'
-    """Attempt the octopus merge and fail if git merge fails due to conflicts"""
+    """Attempt the merge and fail if git merge fails due to conflicts"""
 
     FAIL_EARLY = 'FAIL_EARLY'
     """Fail before attempting merge if file-level conflicts are detected between any changesets"""
@@ -3151,13 +3150,15 @@ class Changeset(_Type):
         return Changeset(_ctx)
 
     def with_changesets(self, changes: list["Changeset"], *, on_conflict: ChangesetsMergeConflict | None = ChangesetsMergeConflict.FAIL,) -> _Self:
-        """Add changes from multiple changesets using git octopus merge strategy
+        """Add changes from multiple changesets, merging each one in turn
 
         This is more efficient than chaining multiple withChangeset calls when
         merging many changesets.
 
-        Only FAIL and FAIL_EARLY conflict strategies are supported (octopus
-        merge cannot use -X ours/theirs).
+        The merge follows renames: a file that one changeset renames and
+        another edits is merged at its new path.
+
+        Only FAIL and FAIL_EARLY conflict strategies are supported.
 
         Parameters
         ----------
@@ -23355,7 +23356,7 @@ def core(*, session: _Session | None = None) -> Query:
     return _client_root(Query, None, None, [], session=session)
 
 
-CORE_DIGEST = "sha256:9a422e8622837e363fd1eda5fd9ba92c46312e3a39479c3891099d0f42ce580e"
+CORE_DIGEST = "sha256:f4decf279bd36a91a74f9aa855033598ec98b16eb794c29f3886750c2c3711c7"
 """Digest of the core schema that this package was generated from."""
 
 

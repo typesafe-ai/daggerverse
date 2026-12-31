@@ -4,7 +4,7 @@
     "cmd/pyrefly-dispatch/main.go": "70770ad403d67ee44483d974ea0b3641fd1678689d59b996bc61218b05a96fe7",
     "dagger.gen.go": "3d18e25546ec85245bc471c3190cb0d0b480588a7545a2a6ac487865b8ebbd71",
     "internal/dagger/dagger.gen.go": "5bf96022c6f20c2d6295c365d65a83fc49645f139e2380aefdf0851100c46aa6",
-    "internal/dagger/entrypoint/main.dang": "8648d01b157f3d214f018a3fc017542e9b18e7f2f710b95b0d8382fd86dee48d",
+    "internal/dagger/entrypoint/main.dang": "fa5fff6e81774480712270402972fe1cfcf63297e434bb7f8d3dd9f1b2bf774d",
     "internal/dagger/entrypoint/runtime/dagger.gen.go.src": "d2e736fa9b2c84005d83f0e60d923de8888dfa6910595b1fdd63e3d525a83c6c",
     "internal/dagger/entrypoint/runtime/main.go.src": "6d3235faca480cd17877e89c7f41d556cc40aa3ff5839fbacd813e9221d05abc"
   }

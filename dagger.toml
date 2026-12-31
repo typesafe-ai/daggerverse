@@ -47,7 +47,7 @@ exclude = ["**/tests/_packages/**"]
 exclude = ["**/tests/_packages/**"]
 
 [modules.python-sdk]
-source = "github.com/dagger/python-sdk@v1.14.1"
+source = "github.com/dagger/python-sdk@20c91f6aef3f93eaa23680a1e2bd994617e3a144"
 
 [sdks.python]
 module = "python-sdk"
@@ -90,7 +90,7 @@ name = "pyrefly"
 clients = ["./uv"]
 
 [sdks.go.scopes.pyrefly.settings]
-targetVersion = "v1.0.0"
+targetVersion = "v1.0.1"
 generateLibraries = true
 
 [sdks.go.scopes.ty]
@@ -99,7 +99,7 @@ name = "ty"
 clients = ["./uv"]
 
 [sdks.go.scopes.ty.settings]
-targetVersion = "v1.0.0"
+targetVersion = "v1.0.1"
 generateLibraries = true
 
 [modules.dagger-skill]

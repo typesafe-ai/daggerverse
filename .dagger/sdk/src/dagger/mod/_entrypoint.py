@@ -213,7 +213,7 @@ SOURCES_EXCLUDE = '["**/.git", "**/.venv", "**/__pycache__"]'
 # is not cached. The build is synced first so that its failure stays out of
 # the rescue and keeps its values, such as the failed install's output.
 MAIN_TEMPLATE = """{header}
-# Needs Dagger v1.0.0-beta.26 or later; older engines report a missing "naming" field.
+# Needs Dagger v1.0.0 or later.
 type Entrypoint implements ModuleEntrypoint {{
   let moduleName: String! = {name}
   let clientVersion: String! = {client_version}

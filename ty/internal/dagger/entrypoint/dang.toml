@@ -3,7 +3,7 @@ dang = "2.1"
 [imports]
 
 [imports.Dagger]
-dagger = "v1.0.0"
+dagger = "v1.0.1"
 
 [imports.Dagger.modules]
 
