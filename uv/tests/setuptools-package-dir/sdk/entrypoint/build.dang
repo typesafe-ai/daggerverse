@@ -38,6 +38,7 @@ type PythonModuleBuild {
 
     let compiled = base(baseImageFor(cfg), uvImageFor(cfg), cfg)
       .withEnvVariable("UV_COMPILE_BYTECODE", "1")
+      .withEnvVariable("UV_COMPILE_BYTECODE_TIMEOUT", "600")
       .withEnvVariable("PYC_INVALIDATION_MODE", "UNCHECKED_HASH")
     let built = dependencies(compiled, cfg)
       .withWorkdir(join(contextDirPath, subPath))
@@ -115,6 +116,7 @@ type PythonModuleBuild {
       .withEnvVariable("DAGGER_UV_VERSION", imageTag(uvImage))
       .withEnvVariable("UV_SYSTEM_PYTHON", "1")
       .withEnvVariable("UV_LINK_MODE", "copy")
+      .withEnvVariable("UV_SYSTEM_CERTS", "true")
       .withEnvVariable("UV_NATIVE_TLS", "1")
       .withEnvVariable("UV_PROJECT_ENVIRONMENT", venvPath)
 
@@ -195,8 +197,8 @@ type PythonModuleBuild {
       .filter(include: include, exclude: exclude)
       .glob("**")
       .reject { path => path.hasSuffix("/") }
-    files.map { path => parentDir(path) }.uniq.reduce(directory) { tree, parent =>
-      tree.withFiles(parent, files.filter { path => parentDir(path) == parent }.map { path => dir.file(path) })
+    files.groupBy { path => parentDir(path) }.reduce(directory) { tree, parent, paths =>
+      tree.withFiles(parent, paths.map { path => dir.file(path) })
     }
   }
 

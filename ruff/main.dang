@@ -75,7 +75,9 @@ type Ruff {
     let fixed = ctr
       .withWorkdir("/work")
       .withMountedDirectory("/work", source)
-      .withExec(["/ruff"] + args + ["--no-cache", "."])
+      # The same source always gives the same edits and report, so what is computed from
+      # one run is found in the cache for another, e.g. of an engine sharing the remote cache.
+      .withExec(["/ruff"] + args + ["--no-cache", "."], reproducible: true)
       .directory("/work")
     directory.withDirectory(".", fixed).changes(directory.withDirectory(".", source))
   }
