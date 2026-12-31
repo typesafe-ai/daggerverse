@@ -58,7 +58,6 @@ clients = ["./pyproject"]
 
 [sdks.python.scopes.uv.settings]
 targetVersion = "v1.0.0"
-generateLibraries = true
 
 [sdks.python.scopes.".dagger"]
 clients = ["./deptry", "github.com/dagger/pytest@dd183e94449051abdc3c7d745dd148fdc08396d4", "./twingate", "./ruff", "./uv", "./zizmor", "./pyproject", "./uv/tests/setuptools-package-dir", "./zensical", "./pyrefly", "./tach", "./ty"]
@@ -66,14 +65,12 @@ is-module = true
 
 [sdks.python.scopes.".dagger".settings]
 targetVersion = "v1.0.0"
-generateLibraries = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir"]
 is-module = true
 
 [sdks.python.scopes."uv/tests/setuptools-package-dir".settings]
 targetVersion = "v1.0.0"
-generateLibraries = true
 
 [modules.pyproject]
 source = "pyproject"
@@ -91,7 +88,6 @@ clients = ["./uv"]
 
 [sdks.go.scopes.pyrefly.settings]
 targetVersion = "v1.0.1"
-generateLibraries = true
 
 [sdks.go.scopes.ty]
 is-module = true
@@ -100,7 +96,6 @@ clients = ["./uv"]
 
 [sdks.go.scopes.ty.settings]
 targetVersion = "v1.0.1"
-generateLibraries = true
 
 [modules.dagger-skill]
 source = "dagger.io/skill"
