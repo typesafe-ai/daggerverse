@@ -106,7 +106,12 @@ type Pyproject {
     # `{ workspace = true }` names a member of the same workspace. Paths above
     # the workspace root can't be loaded and are left out; paths that don't
     # exist stay in, and simply load nothing.
+    let direct: Map[[String!]!]! = [:]
     let directDependencies(p: String!): [String!]! {
+      let cached = direct[p]
+      if (cached != null) {
+        return cached!
+      }
       let m = manifests[p] ?? parseManifest(p, texts[p]!)
       let workspace = workspaceRoot(p)
       let root = if (workspace == null) { null } else { manifests[workspace!] ?? parseManifest(workspace!, texts[workspace!]!) }
@@ -120,7 +125,7 @@ type Pyproject {
         }
       }
       let sources = inherited.merge(m.sources)
-      sources.keys
+      let dependencies = sources.keys
         .filter { name => m.dependencies.contains(name) }
         .flatMap { name =>
           let source = sources[name]!
@@ -130,6 +135,8 @@ type Pyproject {
         }
         .reject { dependency => dependency == p or escapes(dependency) }
         .uniq
+      direct = direct.with(p, dependencies)
+      dependencies
     }
 
     # Every local dependency of the project at p, transitively, without p itself.
